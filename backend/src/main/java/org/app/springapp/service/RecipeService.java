@@ -5,7 +5,7 @@ import org.app.springapp.dto.dietitian.DietitianResponse;
 import org.app.springapp.dto.recipe.RecipeDTO;
 import org.app.springapp.exception.dietitian.RecipeException;
 import org.app.springapp.model.Recipe;
-import org.app.springapp.repository.RecipeRepository;
+import org.app.springapp.repository.TransactionRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -16,7 +16,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class RecipeService {
 
-    private final RecipeRepository recipeRepository;
+    private final TransactionRepository recipeRepository;
 
     public RecipeDTO getRecipeById(String id){
         Optional<Recipe>recipe = recipeRepository.findById(id);

@@ -21,7 +21,7 @@ public class BankAccount {
     private String id;
     @NotBlank
     private String ownerId;
-    private List<Transaction> transactions;
+    private List<String> transactionsIds;
     private BigDecimal amount;
     private String currency = "PLN";
     private LocalDate createdAt = LocalDate.now();

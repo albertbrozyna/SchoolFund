@@ -16,6 +16,6 @@ import java.util.Set;
 @Builder
 public class Chat {
     private String id; // np. UUID
-    private List<ChatMessage> messages = new ArrayList<>();
+    private List<String> messages = new ArrayList<>();
     private Set<String> participants = new HashSet<>();
 }
