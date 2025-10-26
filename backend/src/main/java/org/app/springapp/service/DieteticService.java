@@ -1,7 +1,6 @@
 package org.app.springapp.service;
 
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.dto.client.ClientInfo;
 import org.app.springapp.dto.dietitian.DietitianResponse;
 import org.app.springapp.dto.dietitian.DietitianUserResponse;
 import org.app.springapp.exception.NotDieteticClientException;
@@ -9,7 +8,6 @@ import org.app.springapp.exception.UserIsNotClient;
 import org.app.springapp.exception.UserIsNotDietetic;
 import org.app.springapp.exception.UserNotExistsException;
 import org.app.springapp.exception.dietitian.ClientAssignmentException;
-import org.app.springapp.model.Role;
 import org.app.springapp.model.User;
 
 import org.app.springapp.repository.UserRepository;

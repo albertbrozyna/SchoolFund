@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.app.springapp.common.enums.UserRole;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.security.core.GrantedAuthority;
@@ -33,59 +34,26 @@ public class User implements UserDetails {
     @Email
     @NotBlank
     private String email;
-    private Role role;
+    private UserRole role;
     @NotBlank
     private String password;
-    private List<String> clientIds;
-    private List<ClientReport>clientReports = new ArrayList<>();
-
-    private double weight;
-    private double height;
-    private List<Product> allergies = new ArrayList<>();
-    private String additionalInfo;
-    private Map<LocalDate,DietDay>diet = new TreeMap<>();
-
+    private List<String> childrenIds;   // List of users
+    private  boolean blocked = false;
     private String avatarUrl;
+    private List<String> chats;
 
-    public User(String firstName, String lastName, LocalDate dateOfBirth, double weight, double height, String gender, String email, String roleString, String password) {
+    public User(String firstName, String lastName, LocalDate dateOfBirth, String gender, String email,UserRole role, String password) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.email = email;
+        this.role = role;
         this.password = password;
-        this.weight = weight;
-        this.height = height;
-
-        allergies = new ArrayList<>();
-
-        this.role = roleString.equalsIgnoreCase("Dietetic") ? Role.DIETETIC : Role.CLIENT;
-
-        if (this.role == Role.DIETETIC) {
-            this.clientIds = new ArrayList<>();
-        }
     }
 
-    public User(String firstName, String lastName, LocalDate dateOfBirth, String gender, String email, String roleString, String password) {
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.dateOfBirth = dateOfBirth;
-        this.gender = gender;
-        this.email = email;
-        this.password = password;
 
-        allergies = new ArrayList<>();
 
-        this.role = roleString.equalsIgnoreCase("Dietetic") ? Role.DIETETIC : Role.CLIENT;
-
-        if (this.role == Role.DIETETIC) {
-            this.clientIds = new ArrayList<>();
-        }
-    }
-
-    public void assignClientToDietitian(String clientId) {
-        this.clientIds.add(clientId);
-    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

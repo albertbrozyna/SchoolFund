@@ -1,7 +1,6 @@
 package org.app.springapp.dto.recipe;
 
 import jakarta.validation.constraints.NotBlank;
-import org.app.springapp.model.Ingredient;
 
 import java.util.List;
 

@@ -4,9 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.clientReport.ClientReportDTO;
 import org.app.springapp.dto.clientReport.ClientReportInfo;
 import org.app.springapp.exception.report.ReportException;
-import org.app.springapp.model.ClientReport;
 import org.app.springapp.model.User;
-import org.app.springapp.repository.ClientReportRepository;
 import org.app.springapp.repository.UserRepository;
 import org.springframework.stereotype.Service;
 

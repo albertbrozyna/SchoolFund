@@ -8,7 +8,6 @@ import org.app.springapp.dto.user.UserRegisterResponse;
 import org.app.springapp.exception.PersonAlreadyExistsException;
 import org.app.springapp.exception.UserNotExistsException;
 import org.app.springapp.exception.UserNotFoundException;
-import org.app.springapp.model.Role;
 import org.app.springapp.model.User;
 import org.app.springapp.repository.UserRepository;
 import org.app.springapp.security.JwtTokenProvider;

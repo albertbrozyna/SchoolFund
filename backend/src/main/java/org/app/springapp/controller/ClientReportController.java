@@ -3,7 +3,6 @@ package org.app.springapp.controller;
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.clientReport.ClientReportDTO;
 import org.app.springapp.dto.clientReport.ClientReportInfo;
-import org.app.springapp.model.ClientReport;
 import org.app.springapp.service.ClientReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

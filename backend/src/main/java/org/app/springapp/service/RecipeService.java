@@ -2,14 +2,9 @@ package org.app.springapp.service;
 
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.dietitian.DietitianResponse;
-import org.app.springapp.dto.recipe.ProductDTO;
 import org.app.springapp.dto.recipe.RecipeDTO;
 import org.app.springapp.exception.dietitian.RecipeException;
-import org.app.springapp.model.Ingredient;
-import org.app.springapp.model.Product;
 import org.app.springapp.model.Recipe;
-import org.app.springapp.model.Unit;
-import org.app.springapp.repository.ProductRepository;
 import org.app.springapp.repository.RecipeRepository;
 import org.springframework.stereotype.Service;
 

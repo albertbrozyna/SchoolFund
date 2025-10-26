@@ -4,14 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.diet.AssignDietDTO;
 import org.app.springapp.dto.diet.DietDTO;
 import org.app.springapp.dto.diet.DietResponse;
-import org.app.springapp.model.DietDay;
-import org.app.springapp.model.Ingredient;
 import org.app.springapp.model.Recipe;
-import org.app.springapp.service.DietService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.app.springapp.dto.ShoppingListDTO;
 
 import java.time.LocalDate;
 import java.util.HashMap;

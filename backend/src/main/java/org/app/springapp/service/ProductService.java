@@ -4,7 +4,6 @@ package org.app.springapp.service;
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.recipe.ProductDTO;
 import org.app.springapp.exception.dietitian.ProductException;
-import org.app.springapp.model.Product;
 import org.app.springapp.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 

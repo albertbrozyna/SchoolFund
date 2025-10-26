@@ -1,7 +1,5 @@
 package org.app.springapp.dto.client;
 
-import org.app.springapp.model.Product;
-
 import java.time.LocalDate;
 import java.util.List;
 
