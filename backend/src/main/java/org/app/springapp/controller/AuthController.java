@@ -29,28 +29,28 @@ public class AuthController {
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationProvider authenticationProvider;
 
-    @PostMapping("/register")
-    public ResponseEntity<UserRegisterResponse> registerPerson(@Valid @RequestBody UserRegisterRequest registerRequest) {
-        UserRegisterResponse userRegisterResponse = userService.registerUser(registerRequest);
+//    @PostMapping("/register")
+//    public ResponseEntity<UserRegisterResponse> registerPerson(@Valid @RequestBody UserRegisterRequest registerRequest) {
+//        UserRegisterResponse userRegisterResponse = userService.registerUser(registerRequest);
+//
+//        return ResponseEntity
+//                .status(HttpStatus.CREATED) // or HttpStatus.OK if you prefer
+//                .body(userRegisterResponse);
+//    }
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED) // or HttpStatus.OK if you prefer
-                .body(userRegisterResponse);
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<UserLoginResponse> loginUser(
-            @Valid @RequestBody UserLoginRequest loginRequest,
-            HttpServletResponse response
-    ) {
-        UserLoginResponse userLoginResponse = userService.checkUserCredentials(loginRequest);
-
-        Cookie cookie = new Cookie("jwt", userLoginResponse.token());
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(86400);
-        response.addCookie(cookie);
-
-        return ResponseEntity.status(HttpStatus.OK).body(userLoginResponse);
-    }
+//    @PostMapping("/login")
+//    public ResponseEntity<UserLoginResponse> loginUser(
+//            @Valid @RequestBody UserLoginRequest loginRequest,
+//            HttpServletResponse response
+//    ) {
+//        UserLoginResponse userLoginResponse = userService.checkUserCredentials(loginRequest);
+//
+//        Cookie cookie = new Cookie("jwt", userLoginResponse.token());
+//        cookie.setHttpOnly(true);
+//        cookie.setPath("/");
+//        cookie.setMaxAge(86400);
+//        response.addCookie(cookie);
+//
+//        return ResponseEntity.status(HttpStatus.OK).body(userLoginResponse);
+//    }
 }

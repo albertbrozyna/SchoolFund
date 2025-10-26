@@ -26,12 +26,12 @@ public class UserController {
     public ResponseEntity<User> getUserInfo(@RequestParam String clientId) {
         return ResponseEntity.status(HttpStatus.OK).body(userService.getUser(clientId));
     }
-
-    @PutMapping("/update")
-    public ResponseEntity<User> updateUser(@RequestBody User user) {
-        User updated = userService.updateUser(user);
-        return ResponseEntity.ok(updated);
-    }
+//
+//    @PutMapping("/update")
+//    public ResponseEntity<User> updateUser(@RequestBody User user) {
+//        User updated = userService.updateUser(user);
+//        return ResponseEntity.ok(updated);
+//    }
 
     @PostMapping("/upload-avatar")
     public ResponseEntity<String> uploadAvatar(
@@ -68,7 +68,7 @@ public class UserController {
 
             String avatarUrl = "/api/v1/client/avatar/" + clientId;
             user.setAvatarUrl(avatarUrl);
-            userService.updateUser(user);
+//            userService.updateUser(user);
 
             return ResponseEntity.ok(avatarUrl);
 
