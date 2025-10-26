@@ -1,0 +1,75 @@
+body.register-bg {
+    background: url('../../../../public/images/register_bg.png') no-repeat center center fixed;
+    background-size: cover;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+  
+  h2 {
+    font-weight: bold;
+  }
+  
+  .card {
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(5px);
+  }
+  
+  button.btn-success {
+    background-color: #28a745;
+    border-color: #28a745;
+  }
+  
+  button.btn-outline-success {
+    color: #28a745;
+    border-color: #28a745;
+  }
+  
+  button.btn-outline-success:hover {
+    background-color: #28a745;
+    color: white;
+  }
+  
+  .navbar-brand {
+    font-size: 1.8rem;
+    font-weight: bold;
+  }
+  
+  .navbar-brand .text-success {
+    font-weight: bold;
+    margin-left: 4px;
+  }
+  
+  .list-group-item {
+    background: transparent;
+    border: none;
+    font-size: 1rem;
+    padding-left: 0;
+  }
+  
+  /*.list-group-item::before {*/
+  /*  content: "👨‍🍳 ";*/
+  /*}*/
+  
+  .form-label {
+    font-weight: 500;
+  }
+  
+  .form-control,
+  .form-select {
+    border-radius: 10px;
+  }
+  
+  input[type="radio"] {
+    margin-right: 5px;
+  }
+
+  .register-container {
+    padding-top: 140px;
+    min-height: calc(100vh - 140px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }

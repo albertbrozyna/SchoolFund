@@ -1,0 +1,49 @@
+body.client-info-bg {
+    background: url('../../../../../public/images/meals_plan_bg.png') no-repeat center center fixed;
+    background-size: cover;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.card {
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.95);
+}
+
+h5 {
+    margin-top: 1.5rem;
+}
+
+.client-info-content {
+    padding-top: 180px;
+}
+
+.client-info-wrapper {
+    min-height: 100vh;
+    padding-top: 100px;
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.client-info-inner {
+    width: 100%;
+}
+
+.info-section {
+    width: 500px;
+    min-height: 620px;
+    background-color: rgba(255, 255, 255, 0.96);
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    padding: 1200px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.action-button {
+    width: 100%;
+    border-radius: 12px;
+    font-weight: 500;
+    padding: 10px 16px;
+}

@@ -1,0 +1,109 @@
+body.recipe-bg {
+    background: url('../../../../public/images/recipies_bg.png') no-repeat center center fixed;
+    background-size: cover;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.recipe-title {
+    font-size: 3.5rem;
+    color: #32B032;
+    font-weight: 500;
+    font-family: 'Quicksand';
+}
+
+.add-recipe-btn {
+    background-color: #32B032;
+    font-family: 'Quicksand', sans-serif;
+    border: none;
+    padding: 0.5rem 1.25rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+}
+
+.add-recipe-btn:hover {
+    background-color: #2a8d2a;
+}
+
+.card {
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+    padding: 2rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.recipe-item {
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    min-height: auto;
+    height: auto;
+}
+
+.recipe-container {
+    width: 100%;
+    max-width: 900px;
+    height: 80vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.recipe-page-wrapper {
+    height: 100vh;
+    padding-top: 80px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.recipe-scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 1rem;
+    padding-right: 0.5rem;
+}
+
+.recipe-divider {
+    border: none;
+    border-top: 5px solid #da1b1b;
+    margin-top: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.view-button {
+    background-color: #32B032;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 500;
+    font-family: 'Quicksand', sans-serif;
+    padding: 0.25rem 0.75rem;
+    border: none;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+}
+
+.view-button:hover {
+    background-color: #1a731a;
+    color: #fff;
+}
+
+.recipe-title-text {
+    font-size: 1rem;
+    font-family: 'Open Sans', sans-serif;
+    font-weight: 500;
+    color: black;
+}
+
+.recipe-container {
+    max-width: 900px;
+    height: 80vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
