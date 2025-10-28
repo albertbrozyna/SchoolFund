@@ -13,37 +13,35 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.Optional;
 
-@RequestMapping("/api/v1/client")
+@RequestMapping("/api/v1/user")
 @RestController
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
 
-    // 📁 Zmieniony folder zapisu
-    private final String AVATARS_DIR = "uploads/avatars";
 
     @GetMapping
-    public ResponseEntity<User> getUserInfo(@RequestParam String clientId) {
-        return ResponseEntity.status(HttpStatus.OK).body(userService.getUser(clientId));
+    public ResponseEntity<User> getUser(@RequestParam String userId) {
+        return ResponseEntity.status(HttpStatus.OK).body(userService.getUser(userId));
     }
-//
-//    @PutMapping("/update")
-//    public ResponseEntity<User> updateUser(@RequestBody User user) {
-//        User updated = userService.updateUser(user);
-//        return ResponseEntity.ok(updated);
-//    }
+
+    @PutMapping("/update")
+    public ResponseEntity<User> updateUser(@RequestBody User user) {
+        User updated = userService.updateUser(user);
+        return ResponseEntity.ok(updated);
+    }
 
     @PostMapping("/upload-avatar")
     public ResponseEntity<String> uploadAvatar(
             @RequestParam("avatar") MultipartFile avatar,
-            @RequestParam("clientId") String clientId
+            @RequestParam("userId") String userId
     ) {
         try {
             if (avatar.isEmpty()) {
                 return ResponseEntity.badRequest().body("No file uploaded");
             }
 
-            User user = userService.getUser(clientId);
+            User user = userService.getUser(userId);
             if (user == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
             }
@@ -68,7 +66,7 @@ public class UserController {
 
             String avatarUrl = "/api/v1/client/avatar/" + clientId;
             user.setAvatarUrl(avatarUrl);
-//            userService.updateUser(user);
+            userService.updateUser(user);
 
             return ResponseEntity.ok(avatarUrl);
 
@@ -106,13 +104,4 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-
-    @GetMapping("/dietitian")
-    public ResponseEntity<String> getUserDietician(@RequestParam String clientId){
-        Optional<User> user = userService.getUserDietician(clientId);
-        if(user.isEmpty()) return ResponseEntity.status(HttpStatus.OK).body("Not assigned");
-        String name = "Dr. " + user.get().getFirstName() + " " + user.get().getLastName();
-        return ResponseEntity.status(HttpStatus.OK).body(name);
-    }
-
 }

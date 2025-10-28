@@ -17,7 +17,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.time.LocalDate;
 import java.util.*;
 
-@Document(collection = "persons")
+@Document(collection = "users")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -41,6 +41,7 @@ public class User implements UserDetails {
     private  boolean blocked = false;
     private String avatarUrl;
     private List<String> chats;
+    private List<String> classes;
 
     public User(String firstName, String lastName, LocalDate dateOfBirth, String gender, String email,UserRole role, String password) {
         this.firstName = firstName;
