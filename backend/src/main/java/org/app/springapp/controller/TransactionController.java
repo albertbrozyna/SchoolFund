@@ -17,11 +17,10 @@ public class TransactionController {
 
 
 
-    @PutMapping("/get")
-    public ResponseEntity<User> getTransactions(@RequestBody String accountId) {
-        User updated = userService.updateUser(user);
-        return ResponseEntity.ok(updated);
-    }
+//    @PutMapping("/get")
+//    public ResponseEntity<User> getTransactions(@RequestBody String accountId) {
+//       re
+//    }
 
 
 }

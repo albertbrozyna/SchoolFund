@@ -21,8 +21,8 @@ public class SchoolClassService {
         return schoolClass.orElse(null);
     }
 
-    public List<SchoolClass> getSchoolClasses(String classIds){
-        List<SchoolClass> schoolClasses = schoolClassRepository.findAllById(classIds);
+    public List<SchoolClass> getSchoolClass(){
+        return schoolClassRepository.findAll();
     }
 
 }

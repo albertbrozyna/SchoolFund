@@ -8,7 +8,6 @@ public record UserLoginResponse(
         String message,
         String token,
         String name,
-        String email,
-        UserRole role
+        String email
 ) {
 }

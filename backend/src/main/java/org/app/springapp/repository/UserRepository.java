@@ -17,11 +17,8 @@ public interface UserRepository extends MongoRepository<User, String> {
     List<User> findByLastName(String lastName);
 
     // Find by first name and last name
-    List<User> findByFirstNameAndLastName(String firstName, String lastName);
 
     // Find person by email
     Optional<User> findByEmail(String email);
 
-    // Find dietitian that has certain client
-    Optional<User> findByClientIdsContaining(String userId);
 }

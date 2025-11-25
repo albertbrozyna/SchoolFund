@@ -1,11 +1,14 @@
 package org.app.springapp.service;
 
 import lombok.RequiredArgsConstructor;
+import org.app.springapp.common.enums.UserRole;
+import org.app.springapp.dto.CreateChildRequest;
 import org.app.springapp.dto.user.UserLoginRequest;
 import org.app.springapp.dto.user.UserLoginResponse;
 import org.app.springapp.dto.user.UserRegisterRequest;
 import org.app.springapp.dto.user.UserRegisterResponse;
-import org.app.springapp.exception.UserNotExistsException;
+import org.app.springapp.exception.UserAlreadyExistException;
+import org.app.springapp.exception.UserNotFoundException;
 import org.app.springapp.model.User;
 import org.app.springapp.repository.UserRepository;
 import org.app.springapp.security.JwtTokenProvider;
@@ -27,26 +30,17 @@ public class UserService {
     private final AuthenticationProvider authenticationProvider;
     private final PasswordEncoder passwordEncoder;
 
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
-    }
-
-    public Optional<User> getUserDietician(String id) {
-        return userRepository.findByClientIdsContaining(id);
-    }
-
     public Optional<User> getUserById(String id) {
         return userRepository.findById(id);
     }
 
-    // Method to get user by id
     public User getUser(String id) {
-        User user = userRepository.findPersonById(id);
+        Optional<User> user = userRepository.findById(id);
 
-        if (user == null) {
-            throw new UserNotExistsException("User with this id not exists");
+        if (user.isEmpty()) {
+            throw new UserNotFoundException("User with this id not exists");
         }
-        return user;
+        return user.get();
     }
 
     public List<User> getUsersByFirstName(String firstName) {
@@ -57,80 +51,41 @@ public class UserService {
         return userRepository.findByLastName(lastName);
     }
 
-    public Optional<User> getUserByEmail(String email) {
-        return userRepository.findByEmail(email);
+    public User getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new UserNotFoundException("User with email " + email + " was not found."));
     }
 
     public long countRecords() {
         return userRepository.count();
     }
 
-    public User saveUser(User user) {
-        Optional<User> existingPerson = getUserByEmail(user.getEmail());
-
+    public User updateUser(User user) {
+        Optional<User> existingUser = userRepository.findById(user.getId());
+        if(existingUser.isEmpty()){
+            throw new UserNotFoundException("User not found");
+        }
         return userRepository.save(user);
     }
 
+
+    public User saveUser(User user) {
+        return userRepository.save(user);
+    }
 
     public void deleteUser(String id) {
         Optional<User> user = userRepository.findById(id);
         if (user.isPresent()) {
             userRepository.deleteById(id);
         } else {
-            throw new IllegalArgumentException("Person with id " + id + " does not exist");
+            throw new UserNotFoundException("User with id " + id + " does not exist");
         }
     }
 
-}
-    // Method used to log in user
-//    public UserLoginResponse checkUserCredentials(UserLoginRequest userLoginRequest) {
-//        Authentication authentication = authenticationProvider.authenticate(
-//                new UsernamePasswordAuthenticationToken(
-//                        userLoginRequest.email(),
-//                        userLoginRequest.password()
-//                )
-//        );
-//
-//        User user = userRepository.findByEmail(userLoginRequest.email())
-//                .orElseThrow(() -> new UserNotFoundException("User not found"));
-//
-//        String token = jwtTokenProvider.generateToken(user.getEmail());
-//
-//        return new UserLoginResponse(
-//                user.getId(),
-//                "Login successful",
-//                token,
-//                user.getFirstName(),
-//                user.getEmail(),
-//                user.getRole()
-//        );
-//    }
-    
-    // Method to register a user
-//    public UserRegisterResponse registerUser(UserRegisterRequest registerRequest){
-////        User person = new User(
-////                registerRequest.firstName(),
-////                registerRequest.lastName(),
-////                registerRequest.dateOfBirth(),
-////                registerRequest.gender(),
-////                registerRequest.email(),
-////                registerRequest.role(),
-////                passwordEncoder.encode(registerRequest.password()) // Saving encrypted password here
-////        );
-////
-////        this.saveUser(person);
-////
-////        UserRegisterResponse response = new UserRegisterResponse(
-////                person.getFirstName(),
-////                person.getLastName(),
-////                person.getEmail(),
-////                "Person registered successfully!"
-////        );
-//
-//        return response;
-//    }
 
-//    public void deleteAllPersons() {
-//        userRepository.deleteAll();
-//    }
-//}
+}
+
+
+
+    
+

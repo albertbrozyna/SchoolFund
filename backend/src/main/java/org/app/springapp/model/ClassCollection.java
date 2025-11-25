@@ -33,7 +33,7 @@ public class ClassCollection {
     private LocalDateTime endDate;
     private String createdByUserId; // Treasurer id
     private String logoUrl;
-    List<File> files;   // Recipes and invoices
+    List<String> files;   // Recipes and invoices
     String accountNumber;   // Number of collection account
     CollectionStatus status;
 }

@@ -1,9 +1,14 @@
 package org.app.springapp.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.app.springapp.dto.CreateChildRequest;
+import org.app.springapp.dto.CreateChildResponse;
 import org.app.springapp.model.User;
+import org.app.springapp.service.ChildService;
 import org.app.springapp.service.UserService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -11,19 +16,37 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.Objects;
 import java.util.Optional;
+
+import static org.app.springapp.common.constants.AppConstants.AVATARS_DIR;
 
 @RequestMapping("/api/v1/user")
 @RestController
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
-
+    private final ChildService childService;
 
     @GetMapping
     public ResponseEntity<User> getUser(@RequestParam String userId) {
         return ResponseEntity.status(HttpStatus.OK).body(userService.getUser(userId));
     }
+
+
+    @PostMapping(value = "/{parentId}/children", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CreateChildResponse> createChild(
+            @PathVariable String parentId,
+            @RequestPart("data") @Valid CreateChildRequest request,
+            // Avatar is required for child
+            @RequestPart(value = "avatar", required = true) MultipartFile avatar
+    ) {
+        CreateChildResponse response = childService.createChild(parentId, request, avatar);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+
+
 
     @PutMapping("/update")
     public ResponseEntity<User> updateUser(@RequestBody User user) {
@@ -51,7 +74,7 @@ public class UserController {
                 Files.createDirectories(avatarsPath);
             }
 
-            String originalFilename = StringUtils.cleanPath(avatar.getOriginalFilename());
+            String originalFilename = StringUtils.cleanPath(Objects.requireNonNull(avatar.getOriginalFilename()));
             String fileExtension = "";
 
             int dotIndex = originalFilename.lastIndexOf('.');
@@ -59,19 +82,18 @@ public class UserController {
                 fileExtension = originalFilename.substring(dotIndex);
             }
 
-            String newFilename = clientId + fileExtension;
+            String newFilename = userId + fileExtension;
             Path targetPath = avatarsPath.resolve(newFilename);
 
             Files.copy(avatar.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-            String avatarUrl = "/api/v1/client/avatar/" + clientId;
+            String avatarUrl = "/api/v1/client/avatar/" + userId;
             user.setAvatarUrl(avatarUrl);
             userService.updateUser(user);
 
             return ResponseEntity.ok(avatarUrl);
 
         } catch (IOException e) {
-            e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to save avatar");
         }
     }
@@ -100,7 +122,6 @@ public class UserController {
                     .body(imageBytes);
 
         } catch (IOException e) {
-            e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

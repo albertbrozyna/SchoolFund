@@ -20,11 +20,11 @@ public class SchoolClassController {
 
     SchoolClassService schoolClassService;
 
-    @GetMapping("/get")
-    public ResponseEntity<User> getSchoolClass(@RequestBody String classId) {
-        SchoolClass schoolClass = schoolClassService.getSchoolClass(classId);
-        return ResponseEntity.ok(updated);
-    }
+//    @GetMapping("/get")
+//    public ResponseEntity<User> getSchoolClass(@RequestBody String classId) {
+//        SchoolClass schoolClass = schoolClassService.getSchoolClass(classId);
+//        return ResponseEntity.ok(updated);
+//    }
 
 
 

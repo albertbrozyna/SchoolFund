@@ -30,31 +30,26 @@ public class User implements UserDetails {
     @NotBlank
     private String lastName;
     private LocalDate dateOfBirth;
-    private String gender;
     @Email
     @NotBlank
     private String email;
     private UserRole role;
     @NotBlank
     private String password;
-    private List<String> childrenIds;   // List of users
+    private List<String> childrenIds;   // List of children
     private  boolean blocked = false;
     private String avatarUrl;
     private List<String> chats;
     private List<String> classes;
 
-    public User(String firstName, String lastName, LocalDate dateOfBirth, String gender, String email,UserRole role, String password) {
+    public User(String firstName, String lastName, LocalDate dateOfBirth, String email,UserRole role, String password) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.dateOfBirth = dateOfBirth;
-        this.gender = gender;
         this.email = email;
         this.role = role;
         this.password = password;
     }
-
-
-
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

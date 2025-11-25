@@ -25,8 +25,8 @@ public class GlobalExceptionHandler {
 
 
 
-    @ExceptionHandler(UserNotExistsException.class)
-    public ResponseEntity<ErrorResponse> handleUserNotExist(UserNotExistsException ex) {
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUserNotExist(UserNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(ex.getMessage()));
     }
 
