@@ -2,8 +2,8 @@ package org.app.springapp.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.dto.CreateChildRequest;
-import org.app.springapp.dto.CreateChildResponse;
+import org.app.springapp.dto.child.CreateChildRequest;
+import org.app.springapp.dto.child.CreateChildResponse;
 import org.app.springapp.model.User;
 import org.app.springapp.service.ChildService;
 import org.app.springapp.service.UserService;
@@ -17,7 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.Objects;
-import java.util.Optional;
 
 import static org.app.springapp.common.constants.AppConstants.AVATARS_DIR;
 
@@ -31,18 +30,6 @@ public class UserController {
     @GetMapping
     public ResponseEntity<User> getUser(@RequestParam String userId) {
         return ResponseEntity.status(HttpStatus.OK).body(userService.getUser(userId));
-    }
-
-
-    @PostMapping(value = "/{parentId}/children", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<CreateChildResponse> createChild(
-            @PathVariable String parentId,
-            @RequestPart("data") @Valid CreateChildRequest request,
-            // Avatar is required for child
-            @RequestPart(value = "avatar", required = true) MultipartFile avatar
-    ) {
-        CreateChildResponse response = childService.createChild(parentId, request, avatar);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
 

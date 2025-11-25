@@ -16,12 +16,13 @@ public class SchoolClassService {
     private final SchoolClassRepository schoolClassRepository;
 
 
+
     public SchoolClass getSchoolClass(String classId){
         Optional<SchoolClass> schoolClass = schoolClassRepository.getSchoolClassByClassId(classId);
         return schoolClass.orElse(null);
     }
 
-    public List<SchoolClass> getSchoolClass(){
+    public List<SchoolClass> getSchoolClassByClassCode(){
         return schoolClassRepository.findAll();
     }
 

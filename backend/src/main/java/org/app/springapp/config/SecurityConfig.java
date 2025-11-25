@@ -2,11 +2,9 @@ package org.app.springapp.config;
 
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.security.JwtAuthenticationFilter;
-import org.app.springapp.service.ClassCollectionService;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
+import org.springframework.security.authentication.AuthenticationProvider; // Ważny import
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,7 +23,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final ClassCollectionService userDetailsService;
+    private final AuthenticationProvider authenticationProvider; // Wstrzykujemy Providera zamiast serwisu
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -34,13 +32,24 @@ public class SecurityConfig {
                 .cors(withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/auth/**").permitAll()
 
-                        .requestMatchers("/api/auth/login", "/api/auth/register","/api/dietetic/users","/api/dietetic/clients","/api/dietetic/**","/api/recipe/**","/api/product/**"
-                                ,"/uploads/**","/api/v1/client-report/**", "/api/v1/client", "/api/v1/client/**","/api/v1/diet/**").permitAll()
-//                        .requestMatchers(HttpMethod.GET.hasRole("DIETETIC")
-  //                      .requestMatchers(HttpMethod.GET, "/api/dietetic/c").hasRole("DIETETIC")
- //                       .anyRequest().denyAll()
+                        .requestMatchers("/uploads/**").permitAll()
+
+                        .requestMatchers(
+                                "/api/dietetic/**",
+                                "/api/recipe/**",
+                                "/api/product/**",
+                                "/api/v1/client-report/**",
+                                "/api/v1/client/**",
+                                "/api/v1/diet/**",
+                                "/api/v1/children/**",
+                                "/api/v1/users/**"
+                        ).permitAll()
+
+                        .anyRequest().authenticated()
                 )
+                .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -49,8 +58,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS","PUT"));
+        configuration.setAllowedOrigins(List.of("http://localhost", "http://localhost:3000", "http://localhost:4200"));
+
+        configuration.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS", "PUT", "PATCH"));
+
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
 

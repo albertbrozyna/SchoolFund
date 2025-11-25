@@ -1,20 +1,11 @@
 package org.app.springapp.service;
 
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.common.enums.UserRole;
-import org.app.springapp.dto.CreateChildRequest;
-import org.app.springapp.dto.user.UserLoginRequest;
-import org.app.springapp.dto.user.UserLoginResponse;
-import org.app.springapp.dto.user.UserRegisterRequest;
-import org.app.springapp.dto.user.UserRegisterResponse;
-import org.app.springapp.exception.UserAlreadyExistException;
-import org.app.springapp.exception.UserNotFoundException;
+import org.app.springapp.exception.user.UserNotFoundException;
 import org.app.springapp.model.User;
 import org.app.springapp.repository.UserRepository;
 import org.app.springapp.security.JwtTokenProvider;
 import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 

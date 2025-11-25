@@ -7,6 +7,7 @@ import org.app.springapp.dto.user.UserLoginRequest;
 import org.app.springapp.dto.user.UserLoginResponse;
 import org.app.springapp.dto.user.UserRegisterRequest;
 import org.app.springapp.dto.user.UserRegisterResponse;
+import org.app.springapp.service.AuthService;
 import org.app.springapp.service.UserService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -19,11 +20,11 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final UserService userService;
+    private final AuthService authService;
 
     @PostMapping("/register")
     public ResponseEntity<UserRegisterResponse> register(@Valid @RequestBody UserRegisterRequest registerRequest) {
-        UserRegisterResponse userRegisterResponse = userService.registerUser(registerRequest);
+        UserRegisterResponse userRegisterResponse = authService.registerUser(registerRequest);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -35,7 +36,7 @@ public class AuthController {
             @Valid @RequestBody UserLoginRequest loginRequest,
             HttpServletResponse response
     ) {
-        UserLoginResponse userLoginResponse = userService.checkUserCredentials(loginRequest);
+        UserLoginResponse userLoginResponse = authService.checkUserCredentials(loginRequest);
 
         ResponseCookie cookie = ResponseCookie.from("jwt", userLoginResponse.token())
                 .httpOnly(true)

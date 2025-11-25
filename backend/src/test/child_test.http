@@ -1,0 +1,209 @@
+### Zmienne środowiskowe i generowanie losowych danych
+@host = http://localhost:8080/api/v1
+@randomEmail = testuser-{{$random.uuid}}@example.com
+@password = Haslo123!
+@boundary = WebAppBoundary
+@classId = 1a_2024
+
+### ==================================================================================
+### 1. REJESTRACJA RODZICA (Auth Register)
+### ==================================================================================
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Jan",
+  "lastName": "Testowy",
+  "email": "{{randomEmail}}",
+  "password": "{{password}}",
+  "role": "PARENT",
+  "dateOfBirth": "1990-01-01"
+}
+
+> {%
+    client.test("Rejestracja udana (201 Created)", function() {
+        client.assert(response.status === 201, "Oczekiwano statusu 201");
+    });
+%}
+
+### ==================================================================================
+### 2. LOGOWANIE RODZICA (Auth Login)
+### Tutaj wyciągamy ID i Token do zmiennych globalnych!
+### ==================================================================================
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{randomEmail}}",
+  "password": "{{password}}"
+}
+
+> {%
+    client.test("Zalogowano pomyślnie (200 OK)", function() {
+        client.assert(response.status === 200, "Oczekiwano statusu 200");
+    });
+
+    client.test("Otrzymano Token i ID", function() {
+        var userId = response.body.id; // Sprawdź czy pole w LoginResponse to 'id' czy 'userId'
+        var token = response.body.token; // Sprawdź czy pole to 'token' czy 'accessToken'
+
+        client.assert(userId != null, "Brak ID użytkownika w odpowiedzi logowania!");
+
+        // Zapisujemy do zmiennych globalnych, żeby użyć w kolejnych requestach
+        client.global.set("parentId", userId);
+        client.global.set("authToken", token);
+
+        client.log("Zalogowano rodzica ID: " + userId);
+        client.log("Email rodzica: " + request.body.email); // Żebyś wiedział jaki mail się wylosował
+    });
+%}
+
+### ==================================================================================
+### 3. TWORZENIE DZIECKA (Create Child)
+### Używamy {{parentId}} zdobytego przy logowaniu
+### ==================================================================================
+POST {{host}}/users/{{parentId}}/children
+Authorization: Bearer {{authToken}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="data"
+Content-Type: application/json
+
+{
+  "firstName": "Jas",
+  "lastName": "Fasola",
+  "birthDate": "2015-05-12"
+}
+
+--{{boundary}}
+Content-Disposition: form-data; name="avatar"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./avatar.jpg
+--{{boundary}}--
+
+> {%
+    client.test("Dziecko utworzone (201 Created)", function() {
+        client.assert(response.status === 201, "Oczekiwano statusu 201");
+        client.assert(response.body.id != null, "Brak ID dziecka");
+
+        // Zapisujemy ID dziecka
+        client.global.set("childId", response.body.id);
+        client.log("Utworzono dziecko ID: " + response.body.id);
+    });
+%}
+
+### ==================================================================================
+### 4. POBIERANIE DZIECI RODZICA (Verify)
+### Sprawdzamy, czy rodzic widzi swoje nowe dziecko
+### ==================================================================================
+GET {{host}}/users/{{parentId}}/children
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Lista dzieci zawiera nowo utworzone dziecko", function() {
+        var children = response.body;
+        var newChildId = client.global.get("childId");
+
+        var found = children.find(c => c.id === newChildId);
+        client.assert(found != null, "Nowe dziecko nie pojawiło się w liście rodzica!");
+        client.assert(found.firstName === "Jas", "Złe imię dziecka");
+    });
+%}
+
+### ==================================================================================
+### 5. AKTUALIZACJA DZIECKA (Update)
+### ==================================================================================
+PUT {{host}}/children/{{childId}}
+Authorization: Bearer {{authToken}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="data"
+Content-Type: application/json
+
+{
+  "firstName": "Krzys",
+  "birthDate": "2016-01-01"
+}
+
+--{{boundary}}
+Content-Disposition: form-data; name="avatar"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./avatar.jpg
+--{{boundary}}--
+
+> {%
+    client.test("Dane zaktualizowane", function() {
+        client.assert(response.status === 200, "Błąd edycji");
+        client.assert(response.body.firstName === "Krzys", "Imię nie zmieniło się na Krzys");
+    });
+%}
+
+### ==================================================================================
+### 6. PRZYPISANIE DO KLASY (Assign Class)
+### ==================================================================================
+PATCH {{host}}/children/{{childId}}/classes/{{classId}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Przypisano do klasy", function() {
+        client.assert(response.status === 200, "Błąd przypisania");
+    });
+%}
+
+### ==================================================================================
+### 7. POBIERANIE DZIECI Z KLASY (Verify Class)
+### ==================================================================================
+GET {{host}}/classes/{{classId}}/children
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Dziecko widoczne w klasie", function() {
+        var children = response.body;
+        var myChildId = client.global.get("childId");
+        var found = children.find(c => c.id === myChildId);
+        client.assert(found != null, "Dziecko nie jest w klasie!");
+    });
+%}
+
+### ==================================================================================
+### 8. WYPISANIE Z KLASY (Remove Class)
+### ==================================================================================
+DELETE {{host}}/children/{{childId}}/classes
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Wypisano z klasy", function() {
+        client.assert(response.status === 204 || response.status === 200, "Błąd wypisywania");
+    });
+%}
+
+### ==================================================================================
+### 9. USUWANIE DZIECKA (Delete Child)
+### ==================================================================================
+DELETE {{host}}/children/{{childId}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Usunięto dziecko", function() {
+        client.assert(response.status === 204, "Błąd usuwania");
+    });
+%}
+
+### ==================================================================================
+### 10. WERYFIKACJA USUNIĘCIA
+### ==================================================================================
+GET {{host}}/users/{{parentId}}/children
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Dziecko zniknęło", function() {
+        var children = response.body;
+        var deletedId = client.global.get("childId");
+        var found = children.find(c => c.id === deletedId);
+        client.assert(found === undefined, "Dziecko nadal istnieje!");
+    });
+%}
