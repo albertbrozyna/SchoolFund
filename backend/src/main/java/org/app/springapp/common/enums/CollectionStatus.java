@@ -4,4 +4,5 @@ public enum CollectionStatus {
     ACTIVE,
     FINISHED,
     BLOCKED,
+    CLOSED,
 }

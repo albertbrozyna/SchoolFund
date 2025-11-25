@@ -19,13 +19,11 @@ public class Invitation {
 
     @Id
     private String id;
-
     private String senderId;
     private String receiverId;      // Receiver id
     private String receiverEmail;   // Receiver email
     private String targetId;        // Class id
     private TargetType targetType;      // Type where we want to join, now only class
-
     private InvitationStatus status = InvitationStatus.PENDING;
     private LocalDateTime sentAt = LocalDateTime.now();
     private LocalDateTime respondedAt;

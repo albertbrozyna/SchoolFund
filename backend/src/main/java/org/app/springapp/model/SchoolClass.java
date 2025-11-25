@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import java.io.File;
 import java.util.List;
 
-@Document(collection = "recipes")
+@Document(collection = "classes")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
