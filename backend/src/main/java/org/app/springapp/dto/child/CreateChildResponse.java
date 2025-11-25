@@ -1,4 +1,4 @@
-package org.app.springapp.dto;
+package org.app.springapp.dto.child;
 
 import java.time.LocalDate;
 

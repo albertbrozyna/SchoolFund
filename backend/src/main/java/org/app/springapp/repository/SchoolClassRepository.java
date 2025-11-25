@@ -11,4 +11,5 @@ public interface SchoolClassRepository extends MongoRepository<SchoolClass, Stri
 
     @NotNull
     Optional<SchoolClass> getSchoolClassByClassId(@NotNull String classId);
+    Optional<SchoolClass> getSchoolClassByClassCode(@NotNull String classCode);
 }
