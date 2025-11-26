@@ -17,7 +17,6 @@ public class JwtTokenProvider {
     @Value("${app.jwt.expirationMs}")
     private int jwtExpirationInMs;
 
-    // 🔐 Tworzenie klucza z sekretu (musi mieć >= 32 znaki!)
     private Key getSigningKey() {
         System.out.println("jwtSecret length: " + (jwtSecret == null ? "null" : jwtSecret.length()));
         if (jwtSecret == null || jwtSecret.length() < 32) {
@@ -26,7 +25,6 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
 
-    // 🔧 Generowanie tokenu JWT
     public String generateToken(String email) {
         System.out.println("Generating token for email: " + email);
         try {
@@ -48,7 +46,6 @@ public class JwtTokenProvider {
         }
     }
 
-    // ✅ Walidacja tokenu
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder()
@@ -70,7 +67,6 @@ public class JwtTokenProvider {
         return false;
     }
 
-    // 📥 Pobieranie e-maila z tokenu
     public String getEmailFromToken(String token) {
         Claims claims = Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
