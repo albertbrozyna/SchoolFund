@@ -1,4 +1,4 @@
-package org.app.springapp.exception;
+package org.app.springapp.exception.schoolclass;
 
 public class InvalidClassCodeException extends RuntimeException {
     public InvalidClassCodeException(String message) {

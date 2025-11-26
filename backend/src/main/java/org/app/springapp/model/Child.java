@@ -23,4 +23,5 @@ public class Child {
     private LocalDate dateOfBirth;
     String avatarUrl;
     private String classId; // ID of class that child is assigned
+    private String requestedJoinToClass;
 }

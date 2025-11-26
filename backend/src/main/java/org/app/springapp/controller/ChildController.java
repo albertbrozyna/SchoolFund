@@ -2,6 +2,7 @@ package org.app.springapp.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.app.springapp.dto.child.ChildResponse;
 import org.app.springapp.dto.child.CreateChildRequest;
 import org.app.springapp.dto.child.CreateChildResponse;
 import org.app.springapp.dto.child.UpdateChildRequest;
@@ -25,13 +26,13 @@ public class ChildController {
 
     // Get all children for a specific user (parent)
     @GetMapping("/users/{userId}/children")
-    public ResponseEntity<List<CreateChildResponse>> getUserChildren(@PathVariable String userId) {
+    public ResponseEntity<List<ChildResponse>> getUserChildren(@PathVariable String userId) {
         return ResponseEntity.ok(childService.getAllChildrenByParentId(userId));
     }
 
     // Get all children assigned to a specific class
     @GetMapping("/classes/{classId}/children")
-    public ResponseEntity<List<CreateChildResponse>> getClassChildren(@PathVariable String classId) {
+    public ResponseEntity<List<ChildResponse>> getClassChildren(@PathVariable String classId) {
         return ResponseEntity.ok(childService.getChildrenByClassId(classId));
     }
 
@@ -68,11 +69,20 @@ public class ChildController {
     // --- CLASS ASSIGNMENT ENDPOINTS ---
 
     @PatchMapping("/children/{childId}/classes/{classCode}")
-    public ResponseEntity<Void> assignToClass(
+    public ResponseEntity<Void>  requestJoinChildToClass(
             @PathVariable String childId,
             @PathVariable String classCode
     ) {
-        childService.assignChildToClass(childId, classCode);
+        childService.requestJoinChildToClass(childId, classCode);
+        return ResponseEntity.ok().build();
+    }
+
+    @PatchMapping("/children/{childId}/classes/{classCode}/cancel")
+    public ResponseEntity<Void>  cancelRequestJoinChildToClass(
+            @PathVariable String childId,
+            @PathVariable String classCode
+    ) {
+        childService.cancelRequestJoinChildToClass(childId, classCode);
         return ResponseEntity.ok().build();
     }
 

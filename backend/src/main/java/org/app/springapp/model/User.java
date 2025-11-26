@@ -40,7 +40,7 @@ public class User implements UserDetails {
     private  boolean blocked = false;
     private String avatarUrl;
     private List<String> chats;
-    private List<String> classes; // Classes that user
+    private List<String> classes; // Classes that user is treasurer
 
     public User(String firstName, String lastName, LocalDate dateOfBirth, String email,UserRole role, String password) {
         this.firstName = firstName;

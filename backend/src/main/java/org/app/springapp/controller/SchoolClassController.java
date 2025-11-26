@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.CreateSchoolClassRequest;
 import org.app.springapp.dto.child.ChildResponse;
-import org.app.springapp.dto.child.CreateChildResponse;
+import org.app.springapp.dto.schoolClass.AcceptClassRequest;
 import org.app.springapp.model.SchoolClass;
 import org.app.springapp.service.SchoolClassService;
 import org.springframework.http.HttpStatus;
@@ -49,6 +49,34 @@ public class SchoolClassController {
     @GetMapping("/{classId}")
     public ResponseEntity<SchoolClass> getSchoolClass(@PathVariable String classId) {
         return ResponseEntity.ok(schoolClassService.getSchoolClass(classId));
+    }
+
+    @PatchMapping("/{classId}/requests/accept")
+    public ResponseEntity<Void> acceptChildRequest(
+            @PathVariable String classId,
+            @RequestBody @Valid AcceptClassRequest request
+    ) {
+        schoolClassService.acceptRequestToJoinSchoolClass(
+                request.userId(),
+                request.childId(),
+                classId
+        );
+
+        return ResponseEntity.ok().build();
+    }
+
+    @PatchMapping("/{classId}/requests/decline")
+    public ResponseEntity<Void> declineChildRequest(
+            @PathVariable String classId,
+            @RequestBody @Valid AcceptClassRequest request
+    ) {
+        schoolClassService.declineRequestToJoinSchoolClass(
+                request.userId(),
+                request.childId(),
+                classId
+        );
+
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/user/{userId}")
