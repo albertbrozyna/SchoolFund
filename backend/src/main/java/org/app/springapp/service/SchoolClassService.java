@@ -25,6 +25,7 @@ public class SchoolClassService {
     private final ChildRepository childRepository;
     private final UserService userService;
     private final SecureRandom random = new SecureRandom();
+    private final ChatService chatService;
 
     @Transactional
     public SchoolClass createClass(String creatorId, CreateSchoolClassRequest request) {
@@ -44,6 +45,8 @@ public class SchoolClassService {
                 .classCollections(new ArrayList<>())
                 .build();
         SchoolClass savedClass = schoolClassRepository.save(schoolClass);
+
+        chatService.createOrUpdateClassChat(savedClass);
 
         userClasses.add(savedClass.getClassId());
         treasurer.setClasses(userClasses);
@@ -70,7 +73,7 @@ public class SchoolClassService {
             children.forEach(child -> child.setClassId(null));
             childRepository.saveAll(children);
         }
-
+        chatService.deleteChatByClassId(classId);
         schoolClassRepository.delete(schoolClass);
     }
 
@@ -157,6 +160,8 @@ public class SchoolClassService {
 
         child.setClassId(schoolClass.getClassId());
         childRepository.save(child);
+
+        chatService.createOrUpdateClassChat(schoolClass);
     }
 
     // Accept request to join class

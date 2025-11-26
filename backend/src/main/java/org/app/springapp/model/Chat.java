@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.ArrayList;
@@ -17,9 +18,14 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 public class Chat {
-    private String id; // np. UUID
+    @Id
+    private String id;
+
+    private String name;
+    private boolean isGroup;
+    private String relatedClassId;
     @Builder.Default
-    private List<String> messages = new ArrayList<>();
+    private List<String> messagesIds = new ArrayList<>();
     @Builder.Default
     private Set<String> participants = new HashSet<>();
 }
