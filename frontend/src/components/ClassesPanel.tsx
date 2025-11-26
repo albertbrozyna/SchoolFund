@@ -1,272 +1,336 @@
-import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Badge } from './ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Class, Parent, Child, PendingApproval } from '../types';
-import { storage, generateId, generateClassCode } from '../lib/storage';
-import { toast } from 'sonner';
-import { Plus, Users, Copy, Check, X, Crown } from 'lucide-react';
+import React, {useState, useEffect} from 'react';
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
+import {Button} from './ui/button';
+import {Input} from './ui/input';
+import {Label} from './ui/label';
+import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from './ui/dialog';
+import {Badge} from './ui/badge';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from './ui/tabs';
+import {Class, Parent, Child, PendingApproval} from '../types';
+import {storage, generateId, generateClassCode} from '../lib/storage';
+import {toast} from 'sonner';
+import {
+    Plus,
+    Users,
+    Copy,
+    Check,
+    X,
+    Crown,
+    LucideUsersRound,
+    ScrollText,
+    Trash2
+} from 'lucide-react';
+import {
+    AlertDialog, AlertDialogAction, AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription, AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from "./ui/alert-dialog.js";
 
 interface ClassesPanelProps {
-  currentParent: Parent;
+    currentParent: Parent;
 }
 
-export function ClassesPanel({ currentParent }: ClassesPanelProps) {
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [myClasses, setMyClasses] = useState<Class[]>([]);
-  const [children, setChildren] = useState<Child[]>([]);
-  const [pendingApprovals, setPendingApprovals] = useState<PendingApproval[]>([]);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [className, setClassName] = useState('');
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+export function ClassesPanel({currentParent}: ClassesPanelProps) {
+    const [classes, setClasses] = useState<Class[]>([]);
+    const [myClasses, setMyClasses] = useState<Class[]>([]);
+    const [children, setChildren] = useState<Child[]>([]);
+    const [pendingApprovals, setPendingApprovals] = useState<PendingApproval[]>([]);
+    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+    const [className, setClassName] = useState('');
+    const [classToDelete, setClassToDelete] = useState<Class | null>(null);
+    const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadData();
-  }, [currentParent]);
+    useEffect(() => {
+        loadData();
+    }, [currentParent]);
 
-  const loadData = () => {
-    const allClasses = storage.getClasses();
-    const allChildren = storage.getChildren();
-    const allApprovals = storage.getPendingApprovals();
+    const loadData = () => {
+        const allClasses = storage.getClasses();
+        const allChildren = storage.getChildren();
+        const allApprovals = storage.getPendingApprovals();
 
-    setClasses(allClasses);
-    
-    // Get classes where current parent is treasurer
-    const treasurerClasses = allClasses.filter(c => c.treasurerId === currentParent.id);
-    setMyClasses(treasurerClasses);
+        setClasses(allClasses);
 
-    // Get all children from all parents who are in my classes
-    const myClassIds = treasurerClasses.map(c => c.id);
-    const childrenInMyClasses = allChildren.filter(c => 
-      c.classId && myClassIds.includes(c.classId)
-    );
-    setChildren(childrenInMyClasses);
+        // Get classes where current parent is treasurer
+        const treasurerClasses = allClasses.filter(c => c.treasurerId === currentParent.id);
+        setMyClasses(treasurerClasses);
 
-    // Get pending approvals for my classes
-    const myPendingApprovals = allApprovals.filter(a => 
-      myClassIds.includes(a.classId)
-    );
-    setPendingApprovals(myPendingApprovals);
-  };
+        // Get all children from all parents who are in my classes
+        const myClassIds = treasurerClasses.map(c => c.id);
+        const childrenInMyClasses = allChildren.filter(c =>
+            c.classId && myClassIds.includes(c.classId)
+        );
+        setChildren(childrenInMyClasses);
 
-  const handleCreateClass = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!className.trim()) {
-      toast.error('Please enter a class name');
-      return;
-    }
-
-    const newClass: Class = {
-      id: generateId(),
-      name: className,
-      code: generateClassCode(),
-      treasurerId: currentParent.id,
-      createdAt: new Date().toISOString(),
+        // Get pending approvals for my classes
+        const myPendingApprovals = allApprovals.filter(a =>
+            myClassIds.includes(a.classId)
+        );
+        setPendingApprovals(myPendingApprovals);
     };
 
-    storage.addClass(newClass);
-    loadData();
-    setClassName('');
-    setIsCreateDialogOpen(false);
-    toast.success('Class created successfully! You are now the treasurer.');
-  };
+    const handleCreateClass = (e: React.FormEvent) => {
+        e.preventDefault();
 
-  const handleApproval = (approval: PendingApproval, approve: boolean) => {
-    if (approve) {
-      storage.updateChild(approval.childId, { approved: true });
-      toast.success('Child approved!');
-    } else {
-      storage.updateChild(approval.childId, { classId: undefined, approved: undefined });
-      toast.success('Request rejected');
+        if (!className.trim()) {
+            toast.error('Please enter a class name');
+            return;
+        }
+
+        const newClass: Class = {
+            id: generateId(),
+            name: className,
+            code: generateClassCode(),
+            treasurerId: currentParent.id,
+            createdAt: new Date().toISOString(),
+        };
+
+        storage.addClass(newClass);
+        loadData();
+        setClassName('');
+        setIsCreateDialogOpen(false);
+        toast.success('Class created successfully! You are now the treasurer.');
+    };
+
+    const handleDeleteClass = ()=> {
+        if (!classToDelete) return;
+
+        storage.deleteClass(classToDelete.id);
+        loadData();
+        setClassToDelete(null);
+        toast.success('Class successfully deleted!');
     }
-    
-    storage.removePendingApproval(approval.id);
-    loadData();
-  };
 
-  const copyClassCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    toast.success('Class code copied!');
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
 
-  const getChildName = (childId: string) => {
-    const allChildren = storage.getChildren();
-    return allChildren.find(c => c.id === childId)?.name || 'Unknown';
-  };
+    const handleApproval = (approval: PendingApproval, approve: boolean) => {
+        if (approve) {
+            storage.updateChild(approval.childId, {approved: true});
+            toast.success('Child approved!');
+        } else {
+            storage.updateChild(approval.childId, {classId: undefined, approved: undefined});
+            toast.success('Request rejected');
+        }
 
-  const getParentName = (childId: string) => {
-    const allChildren = storage.getChildren();
-    const child = allChildren.find(c => c.id === childId);
-    if (!child) return 'Unknown';
-    
-    const allParents = storage.getParents();
-    return allParents.find(p => p.id === child.parentId)?.name || 'Unknown';
-  };
+        storage.removePendingApproval(approval.id);
+        loadData();
+    };
 
-  const getClassStudentCount = (classId: string) => {
-    return children.filter(c => c.classId === classId && c.approved).length;
-  };
+    const copyClassCode = (code: string) => {
+        navigator.clipboard.writeText(code);
+        setCopiedCode(code);
+        toast.success('Class code copied!');
+        setTimeout(() => setCopiedCode(null), 2000);
+    };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2>Classes</h2>
-          <p className="text-muted-foreground">Manage your classes and approve students</p>
-        </div>
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Create Class
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create New Class</DialogTitle>
-              <DialogDescription>
-                Create a class and become its treasurer
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleCreateClass} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="className">Class Name</Label>
-                <Input
-                  id="className"
-                  placeholder="e.g., Grade 3A, Class 2023"
-                  value={className}
-                  onChange={(e) => setClassName(e.target.value)}
-                  required
-                />
-              </div>
-              <Button type="submit" className="w-full">Create Class</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+    const getChildName = (childId: string) => {
+        const allChildren = storage.getChildren();
+        return allChildren.find(c => c.id === childId)?.name || 'Unknown';
+    };
 
-      <Tabs defaultValue="my-classes">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="my-classes">
-            My Classes ({myClasses.length})
-          </TabsTrigger>
-          <TabsTrigger value="approvals">
-            Pending Approvals ({pendingApprovals.length})
-          </TabsTrigger>
-        </TabsList>
+    const getParentName = (childId: string) => {
+        const allChildren = storage.getChildren();
+        const child = allChildren.find(c => c.id === childId);
+        if (!child) return 'Unknown';
 
-        <TabsContent value="my-classes" className="space-y-4">
-          {myClasses.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <Users className="w-12 h-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground text-center">
-                  No classes created yet. Create your first class to become a treasurer.
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {myClasses.map((classData) => (
-                <Card key={classData.id}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <CardTitle>{classData.name}</CardTitle>
-                          <Badge variant="secondary" className="gap-1">
-                            <Crown className="w-3 h-3" />
-                            Treasurer
-                          </Badge>
+        const allParents = storage.getParents();
+        return allParents.find(p => p.id === child.parentId)?.name || 'Unknown';
+    };
+
+    const getClassStudentCount = (classId: string) => {
+        return children.filter(c => c.classId === classId && c.approved).length;
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <div>
+                    <h2>Classes</h2>
+                    <p className="text-muted-foreground">Manage your classes and approve students</p>
+                </div>
+                <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <Plus className="w-4 h-4 mr-2"/>
+                            Create Class
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Create New Class</DialogTitle>
+                            <DialogDescription>
+                                Create a class and become its treasurer
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleCreateClass} className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="className">Class Name</Label>
+                                <Input
+                                    id="className"
+                                    placeholder="e.g., Grade 3A, Class 2023"
+                                    value={className}
+                                    onChange={(e) => setClassName(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <Button type="submit" className="w-full">Create Class</Button>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+
+            <Tabs defaultValue="my-classes">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="my-classes">
+                        My Classes ({myClasses.length})
+                    </TabsTrigger>
+                    <TabsTrigger value="approvals">
+                        Pending Approvals ({pendingApprovals.length})
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="my-classes" className="space-y-4">
+                    {myClasses.length === 0 ? (
+                        <Card>
+                            <CardContent className="flex flex-col items-center justify-center py-12">
+                                <Users className="w-12 h-12 text-muted-foreground mb-4"/>
+                                <p className="text-muted-foreground text-center">
+                                    No classes created yet. Create your first class to become a treasurer.
+                                </p>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {myClasses.map((classData) => (
+                                <Card key={classData.id}>
+                                    <CardHeader className="flex justify-between">
+                                        <div className="flex-1">
+                                            <div className="flex gap-2 items-center">
+                                                <CardTitle className="font-medium">{classData.name}</CardTitle>
+                                                <Badge variant="secondary" className="gap-2 py-0 m-0">
+                                                    <Crown className="w-3 h-3"/>
+                                                    Treasurer
+                                                </Badge>
+                                            </div>
+                                            <CardDescription className="mt-1">
+                                                {getClassStudentCount(classData.id)} student(s)
+                                            </CardDescription>
+                                        </div>
+                                        <Button variant='ghost'
+                                                size="icon"
+                                                className="text-destructive hover:text-destructive"
+                                                onClick={() => setClassToDelete(classData)}
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </CardHeader>
+                                    <CardContent className="space-y-3">
+                                        <div className="flex items-center gap-2">
+                                            <code className="flex-1 bg-muted px-3 py-2 rounded">
+                                                {classData.code}
+                                            </code>
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                onClick={() => copyClassCode(classData.code)}
+                                            >
+                                                {copiedCode === classData.code ? (
+                                                    <Check className="w-4 h-4"/>
+                                                ) : (
+                                                    <Copy className="w-4 h-4"/>
+                                                )}
+                                            </Button>
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">
+                                            Share this code with parents to join
+                                        </p>
+                                        <div className="flex justify-between gap-10">
+                                            <Button className="font-normal flex-1">
+                                                <LucideUsersRound/>
+                                                Show members
+                                            </Button>
+                                            <Button className="font-normal flex-1">
+                                                <ScrollText/>
+                                                Generate Report
+                                            </Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
                         </div>
-                        <CardDescription className="mt-1">
-                          {getClassStudentCount(classData.id)} student(s)
-                        </CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <code className="flex-1 bg-muted px-3 py-2 rounded">
-                        {classData.code}
-                      </code>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => copyClassCode(classData.code)}
-                      >
-                        {copiedCode === classData.code ? (
-                          <Check className="w-4 h-4" />
-                        ) : (
-                          <Copy className="w-4 h-4" />
-                        )}
-                      </Button>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Share this code with parents to join
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
+                    )}
+                </TabsContent>
 
-        <TabsContent value="approvals" className="space-y-4">
-          {pendingApprovals.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <Check className="w-12 h-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground text-center">
-                  No pending approvals
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {pendingApprovals.map((approval) => {
-                const classData = classes.find(c => c.id === approval.classId);
-                return (
-                  <Card key={approval.id}>
-                    <CardContent className="flex items-center justify-between py-4">
-                      <div>
-                        <p className="font-medium">{getChildName(approval.childId)}</p>
-                        <p className="text-sm text-muted-foreground">
-                          Parent: {getParentName(approval.childId)} • Class: {classData?.name}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleApproval(approval, false)}
-                        >
-                          <X className="w-4 h-4 mr-1" />
-                          Reject
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleApproval(approval, true)}
-                        >
-                          <Check className="w-4 h-4 mr-1" />
-                          Approve
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
+                <TabsContent value="approvals" className="space-y-4">
+                    {pendingApprovals.length === 0 ? (
+                        <Card>
+                            <CardContent className="flex flex-col items-center justify-center py-12">
+                                <Check className="w-12 h-12 text-muted-foreground mb-4"/>
+                                <p className="text-muted-foreground text-center">
+                                    No pending approvals
+                                </p>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="space-y-3">
+                            {pendingApprovals.map((approval) => {
+                                const classData = classes.find(c => c.id === approval.classId);
+                                return (
+                                    <Card key={approval.id}>
+                                        <CardContent className="flex items-center justify-between py-4">
+                                            <div>
+                                                <p className="font-medium">{getChildName(approval.childId)}</p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    Parent: {getParentName(approval.childId)} • Class: {classData?.name}
+                                                </p>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => handleApproval(approval, false)}
+                                                >
+                                                    <X className="w-4 h-4 mr-1"/>
+                                                    Reject
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => handleApproval(approval, true)}
+                                                >
+                                                    <Check className="w-4 h-4 mr-1"/>
+                                                    Approve
+                                                </Button>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })}
+                        </div>
+                    )}
+                </TabsContent>
+            </Tabs>
+
+            <AlertDialog open={!!classToDelete} onOpenChange={() => setClassToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Class</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to delete <span className="font-bold text-foreground">
+        {classToDelete?.name}
+    </span> This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDeleteClass}
+                                           className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+        </div>
+    );
 }

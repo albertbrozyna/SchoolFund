@@ -91,6 +91,16 @@ export const storage = {
     localStorage.setItem(STORAGE_KEYS.CLASSES, JSON.stringify(classes));
   },
 
+  deleteClass: (classId: string) => {
+    const children = storage.getChildren();
+    const classes = storage.getClasses();
+    children.filter(c=> c.classId == classId).forEach((c)=>{ c.approved=false; c.classId = "";});
+
+    const filtered = classes.filter(c=>c.id !== classId)
+    localStorage.setItem(STORAGE_KEYS.CLASSES, JSON.stringify(filtered));
+    localStorage.setItem(STORAGE_KEYS.CHILDREN, JSON.stringify(children));
+  },
+
   updateClass: (classId: string, updates: Partial<Class>) => {
     const classes = storage.getClasses();
     const index = classes.findIndex(c => c.id === classId);
