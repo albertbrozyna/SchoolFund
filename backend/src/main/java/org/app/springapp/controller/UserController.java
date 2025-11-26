@@ -2,6 +2,7 @@ package org.app.springapp.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.app.springapp.dto.ChangePasswordRequest;
 import org.app.springapp.dto.child.CreateChildRequest;
 import org.app.springapp.dto.child.CreateChildResponse;
 import org.app.springapp.model.User;
@@ -83,6 +84,15 @@ public class UserController {
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to save avatar");
         }
+    }
+
+    @PatchMapping("/password")
+    public ResponseEntity<Void> changePassword(
+            @RequestParam String userId,
+            @RequestBody @Valid ChangePasswordRequest request
+    ) {
+        userService.changePassword(userId, request);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/avatar/{clientId}")

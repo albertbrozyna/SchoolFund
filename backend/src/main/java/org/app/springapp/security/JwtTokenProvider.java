@@ -2,6 +2,7 @@ package org.app.springapp.security;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,6 @@ public class JwtTokenProvider {
     private int jwtExpirationInMs;
 
     private Key getSigningKey() {
-        System.out.println("jwtSecret length: " + (jwtSecret == null ? "null" : jwtSecret.length()));
         if (jwtSecret == null || jwtSecret.length() < 32) {
             throw new IllegalArgumentException("JWT secret is null or too short. It must be at least 32 characters.");
         }
@@ -26,21 +26,15 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(String email) {
-        System.out.println("Generating token for email: " + email);
         try {
             Key key = getSigningKey();
-            System.out.println("Signing key created: " + key);
-
-            String token = Jwts.builder()
+            return Jwts.builder()
                     .setSubject(email)
                     .setIssuedAt(new Date())
                     .setExpiration(new Date(System.currentTimeMillis() + jwtExpirationInMs))
                     .signWith(key, SignatureAlgorithm.HS512)
                     .compact();
-            System.out.println("Token generated: " + token);
-            return token;
         } catch (Exception e) {
-            System.out.println("Error generating token: " + e.getMessage());
             e.printStackTrace();
             throw e;
         }
@@ -74,5 +68,14 @@ public class JwtTokenProvider {
                 .parseClaimsJws(token)
                 .getBody();
         return claims.getSubject();
+    }
+
+    public Date extractExpiration(String token) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+        return claims.getExpiration();
     }
 }

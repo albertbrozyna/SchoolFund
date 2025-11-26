@@ -13,6 +13,7 @@ import org.app.springapp.exception.bankaccount.PdfCreateException;
 import org.app.springapp.exception.collection.CollectionNotActiveException;
 import org.app.springapp.exception.collection.CollectionNotFoundException;
 import org.app.springapp.exception.schoolclass.SchoolClassNotFoundException;
+import org.app.springapp.exception.user.UserNotFoundException;
 import org.app.springapp.model.*;
 import org.app.springapp.repository.*;
 import org.springframework.stereotype.Service;
@@ -85,8 +86,23 @@ public class ClassCollectionService {
     }
 
     @Transactional
+    public void setCollectionBlockStatus(String collectionId, boolean blocked) {
+        ClassCollection collection = getCollection(collectionId);
+        if (blocked) {
+            collection.setStatus(CollectionStatus.BLOCKED);
+        } else {
+            collection.setStatus(CollectionStatus.ACTIVE);
+        }
+        collectionRepository.save(collection);
+    }
+
+    @Transactional
     public ClassCollection updateCollection(String userId, String collectionId, UpdateCollectionRequest request, MultipartFile logo) {
         ClassCollection collection = getCollection(collectionId);
+
+        if (collection.getStatus() == CollectionStatus.BLOCKED) {
+            throw new CollectionNotActiveException("Cannot edit a blocked collection");
+        }
 
         if (!collection.getCreatedByUserId().equals(userId)) {
             throw new UserNotAuthorizedException("Only owner can edit collection");
@@ -176,6 +192,10 @@ public class ClassCollectionService {
     public void withdrawByTreasurer(String treasurerId, String collectionId, BigDecimal amount) {
         ClassCollection collection = getCollection(collectionId);
 
+        if (collection.getStatus() != CollectionStatus.ACTIVE) {
+            throw new CollectionNotActiveException("Cannot withdraw funds from inactive/blocked collection");
+        }
+
         if (!collection.getCreatedByUserId().equals(treasurerId)) {
             throw new UserNotAuthorizedException("Only treasurer can withdraw funds");
         }
@@ -261,12 +281,16 @@ public class ClassCollectionService {
     public void depositByTreasurer(String treasurerId, String collectionId, BigDecimal amount) {
         ClassCollection collection = getCollection(collectionId);
 
+        if (collection.getStatus() != CollectionStatus.ACTIVE) {
+            throw new CollectionNotActiveException("Cannot deposit funds to inactive/blocked collection");
+        }
+
         if (!collection.getCreatedByUserId().equals(treasurerId)) {
             throw new UserNotAuthorizedException("Only treasurer can make general deposits");
         }
 
         BankAccount treasurerAccount = bankAccountRepository.findByOwnerId(treasurerId)
-                .orElseThrow(() -> new RuntimeException("Treasurer account not found"));
+                .orElseThrow(() -> new UserNotFoundException("Treasurer account not found"));
 
         if (treasurerAccount.getAmount().compareTo(amount) < 0) {
             throw new InsufficientFundsException("Insufficient funds");
