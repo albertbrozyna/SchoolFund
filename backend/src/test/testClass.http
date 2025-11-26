@@ -1,0 +1,199 @@
+### Zmienne globalne i losowe dane
+@host = http://localhost:8080/api/v1
+@randomEmail = founder-{{$random.uuid}}@example.com
+@password = Haslo123!
+@boundary = WebAppBoundary
+
+### ==================================================================================
+### 1. REJESTRACJA ZAŁOŻYCIELA (Skarbnika)
+### ==================================================================================
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Anna",
+  "lastName": "Skarbnik",
+  "email": "{{randomEmail}}",
+  "password": "{{password}}",
+  "role": "PARENT",
+  "dateOfBirth": "1985-05-20"
+}
+
+> {%
+    client.test("Rejestracja udana (201)", function() {
+        client.assert(response.status === 201, "Oczekiwano 201 Created");
+    });
+%}
+
+### ==================================================================================
+### 2. LOGOWANIE ZAŁOŻYCIELA
+### ==================================================================================
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{randomEmail}}",
+  "password": "{{password}}"
+}
+
+> {%
+    client.test("Zalogowano pomyślnie", function() {
+        client.assert(response.status === 200, "Oczekiwano 200 OK");
+
+        var userId = response.body.id; // Lub userId zależnie od Twojego DTO
+        var token = response.body.token;
+
+        client.global.set("founderId", userId);
+        client.global.set("authToken", token);
+
+        client.log("Zalogowano ID: " + userId);
+    });
+%}
+
+### ==================================================================================
+### 3. TWORZENIE KLASY
+### ==================================================================================
+POST {{host}}/classes/founder/{{founderId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "1A 2024 - Biedronki"
+}
+
+> {%
+    client.test("Klasa utworzona (201)", function() {
+        client.assert(response.status === 201, "Oczekiwano 201 Created");
+
+        var classId = response.body.classId;
+        var classCode = response.body.classCode;
+
+        client.assert(classId != null, "Brak ID klasy");
+        client.assert(classCode != null, "Brak kodu klasy");
+
+        client.global.set("classId", classId);
+        client.global.set("classCode", classCode);
+
+        client.log("Utworzono klasę ID: " + classId + ", KOD: " + classCode);
+    });
+%}
+
+### ==================================================================================
+### 4. POBRANIE SZCZEGÓŁÓW KLASY (Weryfikacja)
+### ==================================================================================
+GET {{host}}/classes/{{classId}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Dane klasy są poprawne", function() {
+        client.assert(response.body.name === "1A 2024 - Biedronki", "Zła nazwa");
+        client.assert(response.body.treasurerId === client.global.get("founderId"), "Skarbnik się nie zgadza");
+    });
+%}
+
+### ==================================================================================
+### 5. REGENERACJA KODU KLASY (Zmiana kodu)
+### ==================================================================================
+PATCH {{host}}/classes/{{classId}}/code
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Kod został zmieniony", function() {
+        client.assert(response.status === 200, "Błąd zmiany kodu");
+
+        var newCode = response.body.classCode;
+        var oldCode = client.global.get("classCode");
+
+        client.assert(newCode !== oldCode, "Kod się nie zmienił!");
+
+        // Aktualizujemy zmienną globalną nowym kodem
+        client.global.set("classCode", newCode);
+        client.log("Nowy kod klasy: " + newCode);
+    });
+%}
+
+### ==================================================================================
+### 6. TWORZENIE DZIECKA (Aby przypisać je do klasy)
+### ==================================================================================
+POST {{host}}/users/{{founderId}}/children
+Authorization: Bearer {{authToken}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="data"
+Content-Type: application/json
+
+{
+  "firstName": "Uczeń",
+  "lastName": "Przykładowy",
+  "birthDate": "2015-09-01"
+}
+
+--{{boundary}}
+Content-Disposition: form-data; name="avatar"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./avatar.jpg
+--{{boundary}}--
+
+> {%
+    client.test("Dziecko utworzone", function() {
+        client.assert(response.status === 201, "Błąd tworzenia dziecka");
+        client.global.set("childId", response.body.id);
+    });
+%}
+
+### ==================================================================================
+### 7. PRZYPISANIE DZIECKA DO KLASY (Używając Kodu)
+### Uwaga: Endpoint w ChildController przyjmuje Kod Klasy w URL
+### ==================================================================================
+PATCH {{host}}/children/{{childId}}/classes/{{classCode}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Przypisano dziecko do klasy", function() {
+        client.assert(response.status === 200, "Błąd przypisania");
+    });
+%}
+
+### ==================================================================================
+### 8. POBRANIE LISTY DZIECI W KLASIE (Weryfikacja)
+### ==================================================================================
+GET {{host}}/classes/{{classId}}/children
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Lista dzieci nie jest pusta", function() {
+        var children = response.body;
+        var myChildId = client.global.get("childId");
+
+        var found = children.find(c => c.id === myChildId);
+        client.assert(found != null, "Dziecko nie jest widoczne w klasie!");
+        client.log("Znaleziono dziecko w klasie: " + found.firstName);
+    });
+%}
+
+### ==================================================================================
+### 9. USUWANIE KLASY
+### ==================================================================================
+DELETE {{host}}/classes/{{classId}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Usunięto klasę", function() {
+        client.assert(response.status === 204, "Oczekiwano 204 No Content");
+    });
+%}
+
+### ==================================================================================
+### 10. WERYFIKACJA USUNIĘCIA (Czy klasa zniknęła)
+### ==================================================================================
+GET {{host}}/classes/{{classId}}
+Authorization: Bearer {{authToken}}
+
+> {%
+    client.test("Klasa nie istnieje (404 lub 500 w zależności od exception handler)", function() {
+        // Zależy jak obsługujesz SchoolClassNotFoundException, zazwyczaj powinno być 404
+        client.assert(response.status === 404 || response.status === 500, "Klasa nadal istnieje!");
+    });
+%}
