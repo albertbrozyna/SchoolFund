@@ -202,6 +202,14 @@ public class ChildService {
         childRepository.save(child);
     }
 
+    @Transactional
+    public void setChildBlockStatus(String childId, boolean blocked) {
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new ChildNotFoundException("Child not found"));
+        child.setBlocked(blocked);
+        childRepository.save(child);
+    }
+
     public List<ChildResponse> getAllChildrenByParentId(String parentId) {
         return childRepository.findAllByParentId(parentId).stream().map(this::mapToResponse).toList();
     }

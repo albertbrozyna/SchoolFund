@@ -24,4 +24,6 @@ public class Child {
     String avatarUrl;
     private String classId; // ID of class that child is assigned
     private String requestedJoinToClass;
+    @Builder.Default
+    private boolean blocked = false;
 }
