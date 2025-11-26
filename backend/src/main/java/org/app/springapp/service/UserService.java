@@ -96,12 +96,6 @@ public class UserService {
         return userRepository.findAllById(parentIds);
     }
 
-    @Bean
-    public UserDetailsService userDetailsService() {
-        return username -> userRepository.findByEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + username));
-    }
-
     public List<User> getUsersByFirstName(String firstName) {
         return userRepository.findByFirstName(firstName);
     }

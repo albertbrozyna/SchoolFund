@@ -8,7 +8,6 @@ import org.app.springapp.dto.user.UserLoginResponse;
 import org.app.springapp.dto.user.UserRegisterRequest;
 import org.app.springapp.dto.user.UserRegisterResponse;
 import org.app.springapp.service.AuthService;
-import org.app.springapp.service.UserService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -49,5 +48,27 @@ public class AuthController {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
 
         return ResponseEntity.status(HttpStatus.OK).body(userLoginResponse);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            HttpServletResponse response
+    ) {
+        if (token != null && !token.isEmpty()) {
+            authService.logout(token);
+        }
+
+        ResponseCookie cookie = ResponseCookie.from("jwt", "")
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(0)
+                .sameSite("Strict")
+                .build();
+
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+
+        return ResponseEntity.ok().build();
     }
 }
