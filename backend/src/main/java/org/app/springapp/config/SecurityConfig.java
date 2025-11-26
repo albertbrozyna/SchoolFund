@@ -37,12 +37,9 @@ public class SecurityConfig {
                         .requestMatchers("/uploads/**").permitAll()
 
                         .requestMatchers(
-                                "/api/dietetic/**",
-                                "/api/recipe/**",
-                                "/api/product/**",
                                 "/api/v1/client-report/**",
-                                "/api/v1/client/**",
-                                "/api/v1/diet/**",
+                                "/api/v1/collections/**",
+                                "/api/v1/accounts/**",
                                 "/api/v1/children/**",
                                 "/api/v1/users/**"
                         ).permitAll()

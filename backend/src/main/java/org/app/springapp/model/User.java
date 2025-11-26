@@ -1,8 +1,8 @@
 package org.app.springapp.model;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -37,6 +37,7 @@ public class User implements UserDetails {
     @NotBlank
     private String password;
     private List<String> childrenIds;   // List of children
+    @Builder.Default
     private  boolean blocked = false;
     private String avatarUrl;
     private List<String> chats;

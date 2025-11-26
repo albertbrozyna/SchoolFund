@@ -1,4 +1,8 @@
 package org.app.springapp.common.enums;
 
-public class TransactionType {
+public enum TransactionType {
+    PAYMENT,
+    WITHDRAWAL,
+    REFUND,
+    DEPOSIT
 }

@@ -23,5 +23,6 @@ public class Transaction {
     private TransactionType type;
     private BigDecimal amount;
     private String description;
+    @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 }

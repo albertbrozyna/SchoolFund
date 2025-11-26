@@ -5,7 +5,10 @@ import org.app.springapp.exception.user.UserNotFoundException;
 import org.app.springapp.model.User;
 import org.app.springapp.repository.UserRepository;
 import org.app.springapp.security.JwtTokenProvider;
+import org.springframework.context.annotation.Bean;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -17,9 +20,6 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final AuthenticationProvider authenticationProvider;
-    private final PasswordEncoder passwordEncoder;
 
     public Optional<User> getUserById(String id) {
         return userRepository.findById(id);
@@ -32,6 +32,12 @@ public class UserService {
             throw new UserNotFoundException("User with this id not exists");
         }
         return user.get();
+    }
+
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return username -> userRepository.findByEmail(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + username));
     }
 
     public List<User> getUsersByFirstName(String firstName) {

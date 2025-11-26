@@ -1,5 +1,6 @@
 package org.app.springapp.model;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -7,8 +8,6 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,6 +24,8 @@ public class BankAccount {
     private String ownerId;
     private List<String> transactionsIds;
     private BigDecimal amount;
+    @Builder.Default
     private String currency = "PLN";
+    @Builder.Default
     private LocalDate createdAt = LocalDate.now();
 }
