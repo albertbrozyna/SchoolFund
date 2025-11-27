@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import React, {useState} from 'react';
 import {Parent} from '../types';
 import {storage} from '../lib/storage';
 import {Button} from './ui/button';
@@ -17,6 +17,11 @@ import {
     BanknoteArrowUp,
     LucideSettings, MessageCircleMore
 } from 'lucide-react';
+import {DepositPanel} from "./DepositPanel.js";
+import {WithdrawPanel} from "./WithdrawPanel.js";
+import {SettingsPanel} from "./SettingsPanel.js";
+import {ChatPanel} from "./ChatPanel.js";
+import {AdminPanel} from "./AdminPanel.js";
 
 interface DashboardProps {
     currentParent: Parent;
@@ -37,33 +42,36 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
             <header className="bg-white border-b">
                 <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => setActiveTab("children")}
+                            className="flex items-center gap-3 hover:opacity-80 transition p-1 rounded"
+                        >
                             <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
                                 <GraduationCap className="w-6 h-6 text-primary-foreground"/>
                             </div>
-                            <div>
+                            <div className="text-left">
                                 <h1 className="text-lg">SchoolMoney</h1>
                                 <p className="text-sm text-muted-foreground">Welcome, {currentParent.name}</p>
                             </div>
-                        </div>
+                        </button>
                         <div className="flex items-center gap-3">
                             <Button variant="outline" size="lg" className="hover:cursor-default hover:bg-background">
                                 <HandCoins className="w-6 h-6"/>
                                 Your balance: 0.00$
                             </Button>
-                            <Button variant="outline" size="icon">
+                            <Button variant="outline" size="icon" onClick={() => setActiveTab("deposit")}>
                                 <BanknoteArrowDown/>
                             </Button>
-                            <Button variant="outline" size="icon">
+                            <Button variant="outline" size="icon" onClick={() => setActiveTab("withdraw")}>
                                 <BanknoteArrowUp/>
                             </Button>
                         </div>
                         <div className="flex items-center gap-3">
-                            <Button variant="outline">
+                            <Button variant="outline" onClick={() => setActiveTab("chat")}>
                                 <MessageCircleMore/>
                                 Chat
                             </Button>
-                            <Button variant="outline">
+                            <Button variant="outline" size="icon" onClick={() => setActiveTab("settings")}>
                                 <LucideSettings/>
                             </Button>
                             <Button onClick={handleLogout}>
@@ -75,37 +83,57 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
                 </div>
             </header>
 
-            {/* Main Content */
-            }
+            {/* Main Content */}
             <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8">
-                        <TabsTrigger value="children" className="gap-2">
-                            <Baby className="w-4 h-4"/>
-                            <span className="hidden sm:inline">Children</span>
-                        </TabsTrigger>
-                        <TabsTrigger value="classes" className="gap-2">
-                            <Users className="w-4 h-4"/>
-                            <span className="hidden sm:inline">Classes</span>
-                        </TabsTrigger>
-                        <TabsTrigger value="collections" className="gap-2">
-                            <Wallet className="w-4 h-4"/>
-                            <span className="hidden sm:inline">Collections</span>
-                        </TabsTrigger>
-                    </TabsList>
+                {currentParent.isAdmin ? <AdminPanel currentParent={currentParent}/> : (
+                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                        {(activeTab == "children" || activeTab == "classes" || activeTab == "collections") && (
+                            <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8">
+                                <TabsTrigger value="children" className="gap-2">
+                                    <Baby className="w-4 h-4"/>
+                                    <span className="hidden sm:inline">Children</span>
+                                </TabsTrigger>
+                                <TabsTrigger value="classes" className="gap-2">
+                                    <Users className="w-4 h-4"/>
+                                    <span className="hidden sm:inline">Classes</span>
+                                </TabsTrigger>
+                                <TabsTrigger value="collections" className="gap-2">
+                                    <Wallet className="w-4 h-4"/>
+                                    <span className="hidden sm:inline">Collections</span>
+                                </TabsTrigger>
+                            </TabsList>
+                        )}
 
-                    <TabsContent value="children">
-                        <ChildrenPanel currentParent={currentParent}/>
-                    </TabsContent>
+                        <TabsContent value="children">
+                            <ChildrenPanel currentParent={currentParent}/>
+                        </TabsContent>
 
-                    <TabsContent value="classes">
-                        <ClassesPanel currentParent={currentParent}/>
-                    </TabsContent>
+                        <TabsContent value="classes">
+                            <ClassesPanel currentParent={currentParent}/>
+                        </TabsContent>
 
-                    <TabsContent value="collections">
-                        <CollectionsPanel currentParent={currentParent}/>
-                    </TabsContent>
-                </Tabs>
+                        <TabsContent value="collections">
+                            <CollectionsPanel currentParent={currentParent}/>
+                        </TabsContent>
+
+                        <TabsContent value="deposit">
+                            <DepositPanel currentParent={currentParent}/>
+                        </TabsContent>
+
+                        <TabsContent value="withdraw">
+                            <WithdrawPanel currentParent={currentParent}/>
+                        </TabsContent>
+
+                        <TabsContent value="settings">
+                            <SettingsPanel currentParent={currentParent}/>
+                        </TabsContent>
+
+                        <TabsContent value="chat">
+                            <ChatPanel currentParent={currentParent}/>
+                        </TabsContent>
+                    </Tabs>
+
+                )}
             </main>
         </div>
     )

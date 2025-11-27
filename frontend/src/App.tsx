@@ -4,6 +4,7 @@ import { AuthPage } from './components/AuthPage';
 import { Dashboard } from './components/Dashboard';
 import { Parent } from './types';
 import { storage } from './lib/storage';
+import {AdminPanel} from "./components/AdminPanel.js";
 
 export default function App() {
     const [currentParent, setCurrentParent] = useState<Parent | null>(null);
@@ -36,7 +37,9 @@ export default function App() {
 
     return (
         <>
-            {currentParent ? (
+            {currentParent?.isAdmin ? (
+                <Dashboard currentParent={currentParent} onLogout={handleLogout}/>
+            ) : currentParent? (
                 <Dashboard currentParent={currentParent} onLogout={handleLogout} />
             ) : (
                 <AuthPage onLogin={handleLogin} />

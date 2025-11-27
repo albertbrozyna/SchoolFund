@@ -32,6 +32,7 @@ const buttonVariants = cva(
         sm: "px-6",
         md: "px-8",
         lg: "px-10",
+        xxl: "px-16",
       }
     },
     defaultVariants: {
