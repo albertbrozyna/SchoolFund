@@ -54,26 +54,31 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
                                 <p className="text-sm text-muted-foreground">Welcome, {currentParent.name}</p>
                             </div>
                         </button>
-                        <div className="flex items-center gap-3">
-                            <Button variant="outline" size="lg" className="hover:cursor-default hover:bg-background">
-                                <HandCoins className="w-6 h-6"/>
-                                Your balance: 0.00$
-                            </Button>
-                            <Button variant="outline" size="icon" onClick={() => setActiveTab("deposit")}>
-                                <BanknoteArrowDown/>
-                            </Button>
-                            <Button variant="outline" size="icon" onClick={() => setActiveTab("withdraw")}>
-                                <BanknoteArrowUp/>
-                            </Button>
-                        </div>
+                        {!currentParent.isAdmin &&
+                            <div className="flex items-center gap-3">
+                                <Button variant="outline" size="lg"
+                                        className="hover:cursor-default hover:bg-background">
+                                    <HandCoins className="w-6 h-6"/>
+                                    Your balance: 0.00$
+                                </Button>
+                                <Button variant="outline" size="icon" onClick={() => setActiveTab("deposit")}>
+                                    <BanknoteArrowDown/>
+                                </Button>
+                                <Button variant="outline" size="icon" onClick={() => setActiveTab("withdraw")}>
+                                    <BanknoteArrowUp/>
+                                </Button>
+                            </div>
+                        }
                         <div className="flex items-center gap-3">
                             <Button variant="outline" onClick={() => setActiveTab("chat")}>
                                 <MessageCircleMore/>
                                 Chat
                             </Button>
-                            <Button variant="outline" size="icon" onClick={() => setActiveTab("settings")}>
-                                <LucideSettings/>
-                            </Button>
+                            {!currentParent.isAdmin &&
+                                <Button variant="outline" size="icon" onClick={() => setActiveTab("settings")}>
+                                    <LucideSettings/>
+                                </Button>
+                            }
                             <Button onClick={handleLogout}>
                                 <LogOut className="w-4 h-4"/>
                                 Logout

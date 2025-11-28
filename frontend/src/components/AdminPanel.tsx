@@ -10,8 +10,16 @@ import {Textarea} from './ui/textarea';
 import {Parent, Class, Collection, Message, Child} from '../types';
 import {storage, generateId} from '../lib/storage';
 import {toast} from 'sonner';
-import {Shield, Ban, CheckCircle, FileText, MessageSquare, Users, Briefcase, Wallet} from 'lucide-react';
+import {Shield, Ban, CheckCircle, FileText, MessageSquare, Users, Briefcase, Wallet, Trash2} from 'lucide-react';
 import {generateClassPDF, generateCollectionPDF} from '../lib/pdf-generator';
+import {
+    AlertDialog,
+    AlertDialogAction, AlertDialogCancel,
+    AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from "./ui/alert-dialog.js";
+import {Alert} from "./ui/alert.js";
 
 interface AdminPanelProps {
     currentParent: Parent;
@@ -25,6 +33,9 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
     const [isContactDialogOpen, setIsContactDialogOpen] = useState(false);
     const [selectedTreasurerId, setSelectedTreasurerId] = useState<string>('');
     const [messageText, setMessageText] = useState('');
+    const [deleteUser, setDeleteUser] = useState<Child | Parent | null>(null);
+    const [deleteClass, setDeleteClass] = useState<Class | null>(null);
+    const [deleteCollection, setDeleteCollection] = useState<Collection | null>(null);
 
     useEffect(() => {
         loadData();
@@ -36,6 +47,32 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
         setClasses(storage.getClasses());
         setCollections(storage.getCollections());
     };
+
+    const handleDeleteUser = () => {
+        if (deleteUser == null) return;
+        if ("parentId" in deleteUser) {
+            storage.deleteChild(deleteUser.id);
+        } else {
+            storage.deleteParent(deleteUser.id);
+        }
+        loadData();
+        toast.success('Parent deleted successfully!');
+    };
+
+    const handleDeleteClass = () => {
+        if (deleteClass == null) return;
+        storage.deleteClass(deleteClass.id);
+        loadData();
+        toast.success('Class deleted successfully!');
+    };
+
+    const handleDeleteCollection = () => {
+        if (deleteCollection == null) return;
+        storage.deleteCollection(deleteCollection.id);
+        loadData();
+        toast.success('Collection deleted successfully!');
+    };
+
 
     const handleBlockParent = (parentId: string, block: boolean) => {
         storage.updateParent(parentId, {isBlocked: block});
@@ -95,7 +132,7 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
     const treasurers = getTreasurers();
 
     // Stats
-    const totalParents = parents.length;
+    const totalParents = parents.filter((p) => !p.isAdmin).length;
     const blockedParents = parents.filter(p => p.isBlocked).length;
     const totalClasses = classes.length;
     const blockedClasses = classes.filter(c => c.isBlocked).length;
@@ -179,7 +216,7 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {parents.map((parent) => (
+                                        {parents.filter((p)=>!p.isAdmin).map((parent) => (
                                             <Fragment>
                                                 <TableRow key={parent.id}>
                                                     <TableCell>{parent.name}</TableCell>
@@ -192,9 +229,9 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                             <Badge variant="outline">Active</Badge>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell>
+                                                    <TableCell className="items-center gap-2 flex">
                                                         <Button
-                                                            variant={parent.isBlocked ? 'outline' : 'destructive'}
+                                                            variant={parent.isBlocked ? 'outline' : 'default'}
                                                             size="sm"
                                                             onClick={() => handleBlockParent(parent.id, !parent.isBlocked)}
                                                         >
@@ -210,16 +247,27 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                                 </>
                                                             )}
                                                         </Button>
+                                                        <Button variant="destructive" size="sm"
+                                                                onClick={() => setDeleteUser(parent)}>
+                                                            <Trash2 className="w-3 h-3 mr-1"/>Delete
+                                                        </Button>
                                                     </TableCell>
                                                 </TableRow>
 
                                                 {children.filter((c) => c.parentId == parent.id).map((child) => (
                                                     <TableRow>
-                                                        <TableCell><span className="font-medium">Child:</span> {child.name}</TableCell>
+                                                        <TableCell><span
+                                                            className="font-medium">Child:</span> {child.name}
+                                                        </TableCell>
                                                         <TableCell></TableCell>
                                                         <TableCell></TableCell>
                                                         <TableCell></TableCell>
-                                                        <TableCell></TableCell>
+                                                        <TableCell>
+                                                            <Button variant="destructive" size="sm"
+                                                                    onClick={() => setDeleteUser(child)}>
+                                                                <Trash2 className="w-3 h-3 mr-1"/>Delete
+                                                            </Button>
+                                                        </TableCell>
                                                     </TableRow>
                                                 ))}
                                             </Fragment>
@@ -230,6 +278,24 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                         </CardContent>
                     </Card>
                 </TabsContent>
+
+                <AlertDialog open={!!deleteUser} onOpenChange={() => setDeleteUser(null)}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle> Delete confirmation </AlertDialogTitle>
+                        </AlertDialogHeader>
+                        <AlertDialogDescription>
+                            Do you really want to delete this user?
+                        </AlertDialogDescription>
+                        {deleteUser?.name}
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteUser()}>
+                                Delete
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 <TabsContent value="treasurers" className="space-y-4">
                     <Card>
@@ -313,13 +379,23 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                         <Badge variant="outline">Active</Badge>
                                                     )}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="items-center gap-2 flex">
                                                     <Button
-                                                        variant={classData.isBlocked ? 'outline' : 'destructive'}
+                                                        variant={classData.isBlocked ? 'outline' : 'default'}
                                                         size="sm"
                                                         onClick={() => handleBlockClass(classData.id, !classData.isBlocked)}
                                                     >
-                                                        {classData.isBlocked ? 'Unblock' : 'Block'}
+                                                        {classData.isBlocked ?
+                                                            <>
+                                                                <CheckCircle className="w-3 h-3 mr-1"/> Unblock
+                                                            </> : <>
+                                                                <Ban className="w-3 h-3 mr-1"/> Block
+                                                            </>
+                                                        }
+                                                    </Button>
+                                                    <Button variant="destructive" size="sm"
+                                                            onClick={() => setDeleteClass(classData)}>
+                                                        <Trash2 className="w-3 h-3 mr-1"/> Delete
                                                     </Button>
                                                 </TableCell>
                                             </TableRow>
@@ -330,6 +406,24 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                         </CardContent>
                     </Card>
                 </TabsContent>
+
+                <AlertDialog open={!!deleteClass} onOpenChange={() => setDeleteClass(null)}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle> Delete confirmation </AlertDialogTitle>
+                        </AlertDialogHeader>
+                        <AlertDialogDescription>
+                            Do you really want to delete this class?
+                        </AlertDialogDescription>
+                        Class: {deleteClass?.name}
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteClass()}>
+                                Delete
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 <TabsContent value="collections" className="space-y-4">
                     <Card>
@@ -364,13 +458,23 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                         <Badge variant="secondary">Closed</Badge>
                                                     )}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="items-center gap-2 flex">
                                                     <Button
-                                                        variant={collection.isBlocked ? 'outline' : 'destructive'}
+                                                        variant={collection.isBlocked ? 'outline' : 'default'}
                                                         size="sm"
                                                         onClick={() => handleBlockCollection(collection.id, !collection.isBlocked)}
                                                     >
-                                                        {collection.isBlocked ? 'Unblock' : 'Block'}
+                                                        {collection.isBlocked ?
+                                                            <>
+                                                                <CheckCircle className="w-3 h-3 mr-1"/> Unblock
+                                                            </> : <>
+                                                                <Ban className="w-3 h-3 mr-1"/> Block
+                                                            </>
+                                                        }
+                                                    </Button>
+                                                    <Button variant="destructive" size="sm"
+                                                            onClick={() => setDeleteCollection(collection)}>
+                                                        <Trash2 className="w-3 h-3 mr-1"/> Delete
                                                     </Button>
                                                 </TableCell>
                                             </TableRow>
@@ -381,6 +485,24 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                         </CardContent>
                     </Card>
                 </TabsContent>
+
+                <AlertDialog open={!!deleteCollection} onOpenChange={() => setDeleteCollection(null)}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle> Delete confirmation </AlertDialogTitle>
+                        </AlertDialogHeader>
+                        <AlertDialogDescription>
+                            Do you really want to delete this collection?
+                        </AlertDialogDescription>
+                        {deleteCollection?.name}
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteCollection()}>
+                                Delete
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 <TabsContent value="reports" className="space-y-4">
                     <Card>
