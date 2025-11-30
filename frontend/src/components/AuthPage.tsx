@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -40,11 +40,13 @@ export function AuthPage({ onLogin }: AuthPageProps) {
         name,
         email,
         balance: 0,
+        dateOfBirth: "30-04-2002",
+        phone: "123456789",
         createdAt: new Date().toISOString(),
+        isAdmin: (name == "Admin")
       };
 
       storage.addParent(newParent);
-      storage.setCurrentParent(newParent);
       onLogin(newParent);
       toast.success('Account created successfully!');
     }

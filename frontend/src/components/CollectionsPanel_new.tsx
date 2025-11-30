@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -738,7 +738,7 @@ export function CollectionsPanel({ currentParent, onBalanceUpdate }: Collections
                               <p className="font-medium">
                                 ${totalPaid.toFixed(2)} / ${collection.amountPerChild.toFixed(2)}
                               </p>
-                              <Badge variant={isPaid ? 'default' : 'secondary'} className="mt-1">
+                              <Badge variant={isPaid ? "default" : "secondary"} className="mt-1">
                                 {isPaid ? 'Paid' : 'Pending'}
                               </Badge>
                             </div>

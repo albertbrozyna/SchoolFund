@@ -6,6 +6,8 @@ export interface Parent {
   isAdmin?: boolean;
   isBlocked?: boolean;
   createdAt: string;
+  dateOfBirth: string;
+  phone: string;
 }
 
 export interface Child {

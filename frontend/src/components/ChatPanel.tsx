@@ -1,253 +1,260 @@
-import { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { ScrollArea } from './ui/scroll-area';
-import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { Badge } from './ui/badge';
-import { Parent, Message, Class } from '../types';
-import { storage, generateId } from '../lib/storage';
-import { toast } from 'sonner';
-import { Send, MessageCircle } from 'lucide-react';
+import React, {useState, useEffect, useRef} from 'react';
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
+import {Button} from './ui/button';
+import {Input} from './ui/input';
+import {ScrollArea} from './ui/scroll-area';
+import {Avatar, AvatarFallback, AvatarImage} from './ui/avatar';
+import {Badge} from './ui/badge';
+import {Parent, Message, Class} from '../types';
+import {storage, generateId} from '../lib/storage';
+import {toast} from 'sonner';
+import {Send, MessageCircle, Search} from 'lucide-react';
 
 interface ChatPanelProps {
-  currentParent: Parent;
+    currentParent: Parent;
 }
 
-export function ChatPanel({ currentParent }: ChatPanelProps) {
-  const [parents, setParents] = useState<Parent[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [selectedParentId, setSelectedParentId] = useState<string>('');
-  const [messageText, setMessageText] = useState('');
-  const scrollRef = useRef<HTMLDivElement>(null);
+export function ChatPanel({currentParent}: ChatPanelProps) {
+    const [parents, setParents] = useState<Parent[]>([]);
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [selectedParentId, setSelectedParentId] = useState<string>('');
+    const [messageText, setMessageText] = useState('');
+    const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 3000); // Refresh every 3 seconds
-    return () => clearInterval(interval);
-  }, [currentParent]);
+    useEffect(() => {
+        loadData();
+        const interval = setInterval(loadData, 3000); // Refresh every 3 seconds
+        return () => clearInterval(interval);
+    }, [currentParent]);
 
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
+    useEffect(() => {
+        if (scrollRef.current) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+    }, [messages]);
 
-  const loadData = () => {
-    const allParents = storage.getParents().filter(p => p.id !== currentParent.id && !p.isBlocked);
-    setParents(allParents);
-    
-    const allMessages = storage.getMessages();
-    const myMessages = allMessages.filter(
-      m => m.fromParentId === currentParent.id || m.toParentId === currentParent.id
-    );
-    setMessages(myMessages);
+    const loadData = () => {
+        const allParents = storage.getParents().filter(p => p.id !== currentParent.id && !p.isBlocked);
+        setParents(allParents);
 
-    // Mark messages as read
-    myMessages.forEach(m => {
-      if (m.toParentId === currentParent.id && !m.read) {
-        storage.markMessageAsRead(m.id);
-      }
-    });
-  };
+        const allMessages = storage.getMessages();
+        const myMessages = allMessages.filter(
+            m => m.fromParentId === currentParent.id || m.toParentId === currentParent.id
+        );
+        setMessages(myMessages);
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!selectedParentId || !messageText.trim()) {
-      toast.error('Please select a recipient and enter a message');
-      return;
-    }
-
-    const newMessage: Message = {
-      id: generateId(),
-      fromParentId: currentParent.id,
-      toParentId: selectedParentId,
-      content: messageText,
-      createdAt: new Date().toISOString(),
-      read: false,
+        // Mark messages as read
+        myMessages.forEach(m => {
+            if (m.toParentId === currentParent.id && !m.read) {
+                storage.markMessageAsRead(m.id);
+            }
+        });
     };
 
-    storage.addMessage(newMessage);
-    loadData();
-    setMessageText('');
-    toast.success('Message sent!');
-  };
+    const handleSendMessage = (e: React.FormEvent) => {
+        e.preventDefault();
 
-  const getConversationMessages = () => {
-    if (!selectedParentId) return [];
-    
-    return messages
-      .filter(
-        m =>
-          (m.fromParentId === currentParent.id && m.toParentId === selectedParentId) ||
-          (m.fromParentId === selectedParentId && m.toParentId === currentParent.id)
-      )
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  };
+        if (!selectedParentId || !messageText.trim()) {
+            toast.error('Please select a recipient and enter a message');
+            return;
+        }
 
-  const getUnreadCount = (parentId: string) => {
-    return messages.filter(
-      m => m.fromParentId === parentId && m.toParentId === currentParent.id && !m.read
-    ).length;
-  };
+        const newMessage: Message = {
+            id: generateId(),
+            fromParentId: currentParent.id,
+            toParentId: selectedParentId,
+            content: messageText,
+            createdAt: new Date().toISOString(),
+            read: false,
+        };
 
-  const getParentName = (parentId: string) => {
-    return parents.find(p => p.id === parentId)?.name || 'Unknown';
-  };
+        storage.addMessage(newMessage);
+        loadData();
+        setMessageText('');
+        toast.success('Message sent!');
+    };
 
-  // Get treasurers
-  const classes = storage.getClasses();
-  const treasurers = parents.filter(p => 
-    classes.some(c => c.treasurerId === p.id)
-  );
+    const getConversationMessages = () => {
+        if (!selectedParentId) return [];
 
-  const conversationMessages = getConversationMessages();
-  const selectedParent = parents.find(p => p.id === selectedParentId);
+        return messages
+            .filter(
+                m =>
+                    (m.fromParentId === currentParent.id && m.toParentId === selectedParentId) ||
+                    (m.fromParentId === selectedParentId && m.toParentId === currentParent.id)
+            )
+            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    };
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <h2>Messages</h2>
-        <p className="text-muted-foreground">Chat with other parents and treasurers</p>
-      </div>
+    const getUnreadCount = (parentId: string) => {
+        return messages.filter(
+            m => m.fromParentId === parentId && m.toParentId === currentParent.id && !m.read
+        ).length;
+    };
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Contacts List */}
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle>Contacts</CardTitle>
-            <CardDescription>Select a parent to chat with</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[500px] pr-4">
-              <div className="space-y-2">
-                {treasurers.length > 0 && (
-                  <div className="mb-4">
-                    <p className="text-sm text-muted-foreground mb-2">Treasurers</p>
-                    {treasurers.map((parent) => {
-                      const unread = getUnreadCount(parent.id);
-                      return (
-                        <button
-                          key={parent.id}
-                          onClick={() => setSelectedParentId(parent.id)}
-                          className={`w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent transition-colors ${
-                            selectedParentId === parent.id ? 'bg-accent' : ''
-                          }`}
-                        >
-                          <Avatar>
-                            <AvatarFallback>{parent.name[0]}</AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 text-left">
-                            <p className="font-medium">{parent.name}</p>
-                            <Badge variant="secondary" className="text-xs mt-1">Treasurer</Badge>
-                          </div>
-                          {unread > 0 && (
-                            <Badge>{unread}</Badge>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                <div>
-                  <p className="text-sm text-muted-foreground mb-2">All Parents</p>
-                  {parents.map((parent) => {
-                    const unread = getUnreadCount(parent.id);
-                    const isTreasurer = treasurers.some(t => t.id === parent.id);
-                    if (isTreasurer) return null;
-                    
-                    return (
-                      <button
-                        key={parent.id}
-                        onClick={() => setSelectedParentId(parent.id)}
-                        className={`w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent transition-colors ${
-                          selectedParentId === parent.id ? 'bg-accent' : ''
-                        }`}
-                      >
-                        <Avatar>
-                          <AvatarFallback>{parent.name[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 text-left">
-                          <p className="font-medium">{parent.name}</p>
-                          <p className="text-sm text-muted-foreground">{parent.email}</p>
-                        </div>
-                        {unread > 0 && (
-                          <Badge>{unread}</Badge>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </ScrollArea>
-          </CardContent>
-        </Card>
+    const getParentName = (parentId: string) => {
+        return parents.find(p => p.id === parentId)?.name || 'Unknown';
+    };
 
-        {/* Chat Area */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>
-              {selectedParent ? `Chat with ${selectedParent.name}` : 'Select a contact'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!selectedParentId ? (
-              <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground">
-                <MessageCircle className="w-12 h-12 mb-4" />
-                <p>Select a contact to start chatting</p>
-              </div>
-            ) : (
-              <>
-                <ScrollArea ref={scrollRef} className="h-[400px] pr-4">
-                  <div className="space-y-4">
-                    {conversationMessages.length === 0 ? (
-                      <p className="text-center text-muted-foreground py-8">
-                        No messages yet. Start the conversation!
-                      </p>
-                    ) : (
-                      conversationMessages.map((message) => {
-                        const isMe = message.fromParentId === currentParent.id;
-                        return (
-                          <div
-                            key={message.id}
-                            className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
-                          >
-                            <div
-                              className={`max-w-[70%] rounded-lg p-3 ${
-                                isMe
-                                  ? 'bg-primary text-primary-foreground'
-                                  : 'bg-muted'
-                              }`}
-                            >
-                              <p>{message.content}</p>
-                              <p className={`text-xs mt-1 ${isMe ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                                {new Date(message.createdAt).toLocaleString()}
-                              </p>
+    // Get treasurers
+    const classes = storage.getClasses();
+    const treasurers = parents.filter(p =>
+        classes.some(c => c.treasurerId === p.id)
+    );
+
+    const conversationMessages = getConversationMessages();
+    const selectedParent = parents.find(p => p.id === selectedParentId);
+
+    return (
+        <div className="space-y-4">
+            <div>
+                <h2>Messages</h2>
+                <p className="text-muted-foreground">Chat with other parents and treasurers</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Contacts List */}
+                <Card className="lg:col-span-1">
+                    <CardHeader>
+                        <CardTitle>Contacts</CardTitle>
+                        <CardDescription>
+                            <Input
+                                type="text"
+                                placeholder="Search for a parent..."
+                                icon={<Search className="w-5 h-5 text-gray-400"/>}
+                            />
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ScrollArea className="h-[500px] pr-4">
+                        <div className="space-y-2">
+                                {treasurers.length > 0 && (
+                                    <div className="mb-4">
+                                        <p className="text-sm text-muted-foreground mb-2">Treasurers</p>
+                                        {treasurers.map((parent) => {
+                                            const unread = getUnreadCount(parent.id);
+                                            return (
+                                                <button
+                                                    key={parent.id}
+                                                    onClick={() => setSelectedParentId(parent.id)}
+                                                    className={`w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent transition-colors ${
+                                                        selectedParentId === parent.id ? 'bg-accent' : ''
+                                                    }`}
+                                                >
+                                                    <Avatar>
+                                                        <AvatarFallback>{parent.name[0]}</AvatarFallback>
+                                                    </Avatar>
+                                                    <div className="flex-1 text-left">
+                                                        <p className="font-medium">{parent.name}</p>
+                                                        <Badge variant="secondary"
+                                                               className="text-xs mt-1">Treasurer</Badge>
+                                                    </div>
+                                                    {unread > 0 && (
+                                                        <Badge>{unread}</Badge>
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                                <div>
+                                    <p className="text-sm text-muted-foreground mb-2">All Parents</p>
+                                    {parents.map((parent) => {
+                                        const unread = getUnreadCount(parent.id);
+                                        const isTreasurer = treasurers.some(t => t.id === parent.id);
+                                        if (isTreasurer) return null;
+
+                                        return (
+                                            <button
+                                                key={parent.id}
+                                                onClick={() => setSelectedParentId(parent.id)}
+                                                className={`w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent transition-colors ${
+                                                    selectedParentId === parent.id ? 'bg-accent' : ''
+                                                }`}
+                                            >
+                                                <Avatar>
+                                                    <AvatarFallback>{parent.name[0]}</AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex-1 text-left">
+                                                    <p className="font-medium">{parent.name}</p>
+                                                    <p className="text-sm text-muted-foreground">{parent.email}</p>
+                                                </div>
+                                                {unread > 0 && (
+                                                    <Badge>{unread}</Badge>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </ScrollArea>
+                        </ScrollArea>
+                    </CardContent>
+                </Card>
 
-                <form onSubmit={handleSendMessage} className="flex gap-2">
-                  <Input
-                    placeholder="Type your message..."
-                    value={messageText}
-                    onChange={(e) => setMessageText(e.target.value)}
-                    required
-                  />
-                  <Button type="submit">
-                    <Send className="w-4 h-4" />
-                  </Button>
-                </form>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+                {/* Chat Area */}
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>
+                            {selectedParent ? `Chat with ${selectedParent.name}` : 'Select a contact'}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {!selectedParentId ? (
+                            <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground">
+                                <MessageCircle className="w-12 h-12 mb-4"/>
+                                <p>Select a contact to start chatting</p>
+                            </div>
+                        ) : (
+                            <>
+                                <ScrollArea ref={scrollRef} className="h-[400px] pr-4">
+                                    <div className="space-y-4">
+                                        {conversationMessages.length === 0 ? (
+                                            <p className="text-center text-muted-foreground py-8">
+                                                No messages yet. Start the conversation!
+                                            </p>
+                                        ) : (
+                                            conversationMessages.map((message) => {
+                                                const isMe = message.fromParentId === currentParent.id;
+                                                return (
+                                                    <div
+                                                        key={message.id}
+                                                        className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                                                    >
+                                                        <div
+                                                            className={`max-w-[70%] rounded-lg p-3 ${
+                                                                isMe
+                                                                    ? 'bg-primary text-primary-foreground'
+                                                                    : 'bg-muted'
+                                                            }`}
+                                                        >
+                                                            <p>{message.content}</p>
+                                                            <p className={`text-xs mt-1 ${isMe ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                                                                {new Date(message.createdAt).toLocaleString()}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+                                </ScrollArea>
+
+                                <form onSubmit={handleSendMessage} className="flex gap-2">
+                                    <Input
+                                        placeholder="Type your message..."
+                                        value={messageText}
+                                        onChange={(e) => setMessageText(e.target.value)}
+                                        required
+                                    />
+                                    <Button type="submit">
+                                        <Send className="w-4 h-4"/>
+                                    </Button>
+                                </form>
+                            </>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
 }
