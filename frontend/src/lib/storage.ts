@@ -1,4 +1,4 @@
-import {Parent, Child, Class, Collection, Payment, PendingApproval, Transaction, Withdrawal, Message} from '../types';
+import {Child, Class, Collection, Message, Parent, Payment, PendingApproval, Transaction, Withdrawal} from '../types';
 
 const STORAGE_KEYS = {
     CURRENT_PARENT: 'schoolmoney_current_parent',
@@ -95,6 +95,11 @@ export const storage = {
     getClasses: (): Class[] => {
         const data = localStorage.getItem(STORAGE_KEYS.CLASSES);
         return data ? JSON.parse(data) : [];
+    },
+
+    getClassNameById: (classId?: string) => {
+        if (!classId) return null;
+        return storage.getClasses().find(c => c.id === classId).name;
     },
 
     addClass: (classData: Class) => {
