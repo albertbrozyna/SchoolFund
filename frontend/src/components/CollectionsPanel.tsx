@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
 import {Button} from './ui/button';
 import {Input} from './ui/input';
@@ -24,6 +24,8 @@ import {
     ScrollText, EditIcon, Pencil
 } from 'lucide-react';
 import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar.js";
+import {generateCollectionPDF} from "../lib/pdf-generator.js";
+import {ReusableAlertDialog} from "./ui/reusable-alert-dialog.js";
 
 interface CollectionsPanelProps {
     currentParent: Parent;
@@ -38,6 +40,7 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
     const [copiedIban, setCopiedIban] = useState<string | null>(null);
+    const [collectionToClose, setCollectionToClose] = useState<Collection | null>(null);
 
     // Create collection form
     const [collectionName, setCollectionName] = useState('');
@@ -45,17 +48,45 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
     const [selectedClassId, setSelectedClassId] = useState('');
     const [amountPerChild, setAmountPerChild] = useState('');
 
+    const [collectionToEdit, setCollectionToEdit] = useState<Collection | null>(null);
+
     // Payment form
     const [selectedChildId, setSelectedChildId] = useState('');
     const [paymentAmount, setPaymentAmount] = useState('');
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [depositType, setDepositType] = useState<'child' | 'collection'>('child');
+    const [depositDescription, setDepositDescription] = useState('');
 
+    const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
+    const [withdrawType, setWithdrawType] = useState<'child' | 'collection'>('collection');
+    const [withdrawalAmount, setWithdrawalAmount] = useState('');
+    const [withdrawalChildId, setWithdrawalChildId] = useState('');
+    const [withdrawalDescription, setWithdrawalDescription] = useState('');
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+
+    const [isAttachmentDialogOpen, setIsAttachmentDialogOpen] = useState(false);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [uploadCollection, setUploadCollection] = useState<Collection | null>(null);
+
+    const [collectionImage, setCollectionImage] = useState<string | null>(null);
     const IMG = 'https://picsum.photos/300/200';
 
 
     useEffect(() => {
         loadData();
     }, [currentParent]);
+
+    useEffect(() => {
+        if (!isCreateDialogOpen && !collectionToEdit) {
+            setCollectionName('');
+            setCollectionDescription('');
+            setSelectedClassId('');
+            setAmountPerChild('');
+            setCollectionImage(null);
+        }
+    }, [isCreateDialogOpen, collectionToEdit]);
 
     const loadData = () => {
         const allCollections = storage.getCollections();
@@ -88,7 +119,28 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
         setCollections(relevantCollections);
     };
 
-    const handleCreateCollection = (e: React.FormEvent) => {
+    const handleEditClick = (collection: Collection) => {
+        setCollectionToEdit(collection);
+        setCollectionName(collection.name);
+        setCollectionDescription(collection.description);
+        setSelectedClassId(collection.classId);
+        setAmountPerChild(collection.amountPerChild.toString());
+        setCollectionImage(collection.image || IMG);
+        setIsCreateDialogOpen(true);
+    };
+
+    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setCollectionImage(reader.result as string);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleSaveCollection = (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!collectionName.trim() || !selectedClassId || !amountPerChild) {
@@ -96,40 +148,85 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
             return;
         }
 
-        if (amountPerChild < 1.0) {
+        const amount = parseFloat(amountPerChild);
+
+        if (amount < 1.0) {
             toast.error('Amount per child can\'t be lower than 1.00$');
             return;
         }
 
-        const newCollection: Collection = {
-            id: generateId(),
-            classId: selectedClassId,
-            name: collectionName,
-            description: collectionDescription,
-            amountPerChild: parseFloat(amountPerChild),
-            iban: generateIBAN(),
-            createdAt: new Date().toISOString(),
-            active: true,
-        };
+        if (collectionToEdit) {
+            const updates: Partial<Collection> = {
+                name: collectionName,
+                description: collectionDescription,
+                classId: selectedClassId,
+                amountPerChild: amount,
+            };
 
-        storage.addCollection(newCollection);
+            storage.updateCollection(collectionToEdit.id, updates);
+            toast.success(`Collection "${collectionName}" updated successfully!`);
+
+        } else {
+            const newCollection: Collection = {
+                id: generateId(),
+                classId: selectedClassId,
+                name: collectionName,
+                description: collectionDescription,
+                amountPerChild: amount,
+                iban: generateIBAN(),
+                image: collectionImage ? collectionImage : undefined,
+                createdAt: new Date().toISOString(),
+                active: true
+            };
+
+            storage.addCollection(newCollection);
+            toast.success('Collection created successfully! You are now the treasurer.');
+        }
+
         loadData();
 
-        // Reset form
         setCollectionName('');
         setCollectionDescription('');
         setSelectedClassId('');
         setAmountPerChild('');
+        setCollectionToEdit(null);
         setIsCreateDialogOpen(false);
+    };
 
-        toast.success('Collection created successfully!');
+    const handleAttachmentClick = (collection: Collection) => {
+        setUploadCollection(collection);
+        setSelectedFile(null);
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setSelectedFile(file);
+            setIsAttachmentDialogOpen(true);
+        }
+    };
+
+    const handleAttachmentUpload = () => {
+        if (!selectedFile || !uploadCollection) return;
+
+        console.log(`Uploading file: ${selectedFile.name} to collection: ${uploadCollection.name}`);
+
+        toast.success(`File ${selectedFile.name} uploaded successfully!`);
+
+        setSelectedFile(null);
+        setUploadCollection(null);
+        setIsAttachmentDialogOpen(false);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
     };
 
     const handleMakePayment = (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!selectedCollection || !selectedChildId || !paymentAmount) {
-            toast.error('Please fill in all fields');
+        if (!selectedCollection || !paymentAmount) {
+            toast.error('Please fill in all required fields');
             return;
         }
 
@@ -139,23 +236,102 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
             return;
         }
 
+        let childId: string | undefined;
+
+        if (depositType === 'child') {
+            if (!selectedChildId) {
+                toast.error('Please select a child');
+                return;
+            }
+            childId = selectedChildId;
+        }
+
+        if (depositType === 'child' && !childId) {
+            toast.error('Please select a child');
+            return;
+        }
+
         const newPayment: Payment = {
             id: generateId(),
             collectionId: selectedCollection.id,
-            childId: selectedChildId,
+            childId: depositType === 'child' ? selectedChildId : undefined,
             paidByParentId: currentParent.id,
-            amount,
+            amount: amount,
             createdAt: new Date().toISOString(),
+            description: depositType === 'collection' ? depositDescription : undefined,
         };
 
         storage.addPayment(newPayment);
         loadData();
 
         setSelectedChildId('');
-        setPaymentAmount('');
+        setPaymentAmount(selectedCollection?.amountPerChild.toString() || '');
+        setDepositType('child');
+        setDepositDescription('');
         setIsPaymentDialogOpen(false);
 
         toast.success('Payment recorded successfully!');
+    };
+
+    const handleMakeWithdrawal = (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!selectedCollection || !withdrawalAmount) {
+            toast.error('Please fill in all required fields');
+            return;
+        }
+
+        const amount = parseFloat(withdrawalAmount);
+        if (amount <= 0) {
+            toast.error('Amount must be greater than 0');
+            return;
+        }
+
+        let childId: string | undefined;
+
+        if (withdrawType === 'child') {
+            if (!withdrawalChildId) {
+                toast.error('Please select a child');
+                return;
+            }
+            childId = withdrawalChildId;
+        }
+
+        if (withdrawType === 'collection' && !isTreasurer(selectedCollection.classId)) {
+            toast.error('Only the treasurer can make general withdrawals.');
+            return;
+        }
+
+        const newWithdrawal = {
+            id: generateId(),
+            collectionId: selectedCollection.id,
+            childId: withdrawType === 'child' ? withdrawalChildId : undefined,
+            madeByParentId: currentParent.id,
+            amount: amount,
+            createdAt: new Date().toISOString(),
+            description: withdrawalDescription,
+        };
+
+        storage.addWithdrawal(newWithdrawal);
+        loadData();
+
+        setWithdrawalChildId('');
+        setWithdrawalAmount('');
+        setWithdrawalDescription('');
+        setWithdrawType('collection');
+        setIsWithdrawDialogOpen(false);
+
+        toast.success('Withdrawal recorded successfully!');
+    };
+
+    const handleCloseCollection = () => {
+        if (!collectionToClose) return;
+
+        storage.updateCollection(collectionToClose.id, {active: false});
+
+        loadData();
+        setCollectionToClose(null);
+        toast.success(`Collection "${collectionToClose.name}" has been closed.`);
     };
 
     const copyIban = (iban: string) => {
@@ -220,7 +396,15 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
                     <p className="text-muted-foreground">Create and manage class collections</p>
                 </div>
                 {myClasses.length > 0 && (
-                    <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                    <Dialog
+                        open={isCreateDialogOpen || !!collectionToEdit}
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setCollectionToEdit(null);
+                            }
+                            setIsCreateDialogOpen(open);
+                        }}
+                    >
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="w-4 h-4 mr-2"/>
@@ -229,12 +413,16 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader>
-                                <DialogTitle>Create New Collection</DialogTitle>
+                                <DialogTitle>
+                                    {collectionToEdit ? 'Edit Collection' : 'Create New Collection'}
+                                </DialogTitle>
                                 <DialogDescription>
-                                    Create a collection for one of your classes
+                                    {collectionToEdit
+                                        ? `Editing collection: ${collectionToEdit.name}`
+                                        : 'Create a collection for one of your classes'}
                                 </DialogDescription>
                             </DialogHeader>
-                            <form onSubmit={handleCreateCollection} className="space-y-4">
+                            <form onSubmit={handleSaveCollection} className="space-y-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="collectionName">Collection Name</Label>
                                     <Input
@@ -283,7 +471,42 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
                                         required
                                     />
                                 </div>
-                                <Button type="submit" className="w-full">Create Collection</Button>
+                                <div className="space-y-2">
+                                    <Label>Collection Image</Label>
+                                    <div className="flex flex-col items-center gap-3">
+                                        {collectionImage && (
+                                            <img
+                                                src={collectionImage}
+                                                alt="Collection Preview"
+                                                className="w-full h-32 object-cover rounded-lg border"
+                                            />
+                                        )}
+
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => imageInputRef.current?.click()}
+                                            className="w-full"
+                                        >
+                                            {collectionImage ? 'Change Image' : 'Upload Image'}
+                                        </Button>
+
+                                        {collectionImage && collectionToEdit && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                onClick={() => setCollectionImage(null)}
+                                                className="text-destructive"
+                                            >
+                                                Remove Image
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <Button type="submit" className="w-full">
+                                    {collectionToEdit ? 'Save Changes' : 'Create Collection'}
+                                </Button>
                             </form>
                         </DialogContent>
                     </Dialog>
@@ -302,226 +525,473 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="space-y-6">
-                    {collections.map((collection) => {
-                        const stats = getCollectionStats(collection);
-                        const childrenInClass = getChildrenForCollection(collection);
-                        const paymentHistory = getPaymentHistory(collection.id);
+                <Tabs defaultValue="active">
+                    <TabsList className="grid w-full grid-cols-2 lg:w-96">
+                        <TabsTrigger value="active">Active Collections</TabsTrigger>
+                        <TabsTrigger value="closed">Closed Collections</TabsTrigger>
+                    </TabsList>
 
-                        return (
-                            <Card key={collection.id}>
-                                <CardHeader className="flex flex-col pt-4 justify-between">
-                                    <CardDescription className="flex text-sm justify-between w-full">
-                                        <div className="flex gap-4">
-                                            <span> Status: Active </span>
-                                            <span> Start: 20.06.2025 </span>
-                                            <span> Due to: 30.06.2025 </span>
-                                            <span> IBAN: PL73 2684 2569 3193 9584 0418 0182 </span>
-                                        </div>
-                                        <Button variant="outline" className="mb-2">
-                                            <Pencil/> Edit
-                                        </Button>
-                                    </CardDescription>
-                                    <div className="flex items-start justify-between w-full">
-                                        <div className="flex-1">
-                                            <div className="flex items-center gap-2">
-                                                <CardTitle>{collection.name}</CardTitle>
-                                                {isTreasurer(collection.classId) && (
-                                                    <Badge variant="secondary" className="gap-2 py-0 m-0">
-                                                        <Crown className="w-3 h-3"/>
-                                                        Treasurer
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                            <CardDescription className="flex text-base">
-                                                Class: {getClassName(collection.classId)}
-                                            </CardDescription>
-                                            <div className="flex justify-between">
-                                                {collection.description && (
-                                                    <p className="text-base mt-1 w-2/3">{collection.description}</p>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <img src={IMG} alt="Collection Image"/>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-6">
-
-
-                                    {/* Stats */}
-                                    <div className="grid grid-cols-4 gap-4">
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Amount Per Child</p>
-                                            <p className="text-2xl">${stats.totalExpected.toFixed(2)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Available money</p>
-                                            <p className="text-2xl text-green-600">${stats.totalExpected.toFixed(2)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Total Collected</p>
-                                            <p className="text-2xl text-green-600">${stats.totalPaid.toFixed(2)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Goal</p>
-                                            <p className="text-2xl">${(collection.amountPerChild * stats.totalChildren).toFixed(2)}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Progress */}
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between text-sm">
-                                            <span>Collection Progress</span>
-                                            <span>{Math.round(stats.progress)}%</span>
-                                        </div>
-                                        <Progress value={stats.progress}/>
-                                    </div>
-
-                                    {/* Functional Buttons */}
-                                    <div className="flex justify-between w-full flex-wrap gap-2">
-                                        <div className="flex gap-4">
-                                            <Button variant="outline" padding="sm">
-                                                <ArrowDown/> Deposit
-                                            </Button>
-                                            <Button variant="outline" padding="sm">
-                                                <ArrowUp/> Withdraw
-                                            </Button>
-                                        </div>
-                                        <Button variant="outline" padding="sm">
-                                            <Paperclip/> Upload Attachment
-                                        </Button>
-                                        <Button padding="sm">
-                                            <ScrollText/> Generate Report
-                                        </Button>
-                                        <Button variant="destructive" padding="md">
-                                            Close Collection
-                                        </Button>
-                                    </div>
-
-                                    {/* Tabs */}
-                                    <Tabs defaultValue="payments">
-                                        <TabsList className="grid w-full grid-cols-2">
-                                            <TabsTrigger value="payments">Payment History</TabsTrigger>
-                                            <TabsTrigger value="children">Children Status</TabsTrigger>
-                                        </TabsList>
-
-                                        <TabsContent value="payments" className="space-y-4">
-                                            {!isTreasurer(collection.classId) && (
-                                                <Button
-                                                    className="w-full"
-                                                    onClick={() => {
-                                                        setSelectedCollection(collection);
-                                                        setPaymentAmount(collection.amountPerChild.toString());
-                                                        setIsPaymentDialogOpen(true);
-                                                    }}
-                                                >
-                                                    <DollarSign className="w-4 h-4 mr-2"/>
-                                                    Make Payment
-                                                </Button>
-                                            )}
-
-                                            {paymentHistory.length === 0 ? (
-                                                <p className="text-center text-muted-foreground py-8">
-                                                    No payments yet
-                                                </p>
-                                            ) : (
-                                                <div className="border rounded-lg">
-                                                    <Table>
-                                                        <TableHeader>
-                                                            <TableRow>
-                                                                <TableHead>Child</TableHead>
-                                                                <TableHead>Paid By</TableHead>
-                                                                <TableHead>Amount</TableHead>
-                                                                <TableHead>Date</TableHead>
-                                                            </TableRow>
-                                                        </TableHeader>
-                                                        <TableBody>
-                                                            {paymentHistory.map((payment) => (
-                                                                <TableRow key={payment.id}>
-                                                                    <TableCell>{getChildName(payment.childId)}</TableCell>
-                                                                    <TableCell>{getParentName(payment.paidByParentId)}</TableCell>
-                                                                    <TableCell>${payment.amount.toFixed(2)}</TableCell>
-                                                                    <TableCell>
-                                                                        {new Date(payment.createdAt).toLocaleDateString()}
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            ))}
-                                                        </TableBody>
-                                                    </Table>
-                                                </div>
-                                            )}
-                                        </TabsContent>
-
-                                        <TabsContent value="children" className="space-y-3">
-                                            {childrenInClass.map((child) => {
-                                                const childPayments = payments.filter(
-                                                    p => p.collectionId === collection.id && p.childId === child.id
-                                                );
-                                                const totalPaid = childPayments.reduce((sum, p) => sum + p.amount, 0);
-                                                const isPaid = totalPaid >= collection.amountPerChild;
-
-                                                return (
-                                                    <div
-                                                        key={child.id}
-                                                        className="flex items-center justify-between p-3 border rounded-lg"
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <div>
-                                                                <p className="font-medium">{child.name}</p>
-                                                                <p className="text-sm text-muted-foreground">
-                                                                    Parent: {getParentName(child.parentId)}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="text-right">
-                                                            <p className="font-medium">
-                                                                ${totalPaid.toFixed(2)} /
-                                                                ${collection.amountPerChild.toFixed(2)}
-                                                            </p>
-                                                            <Badge variant={isPaid ? 'default' : 'secondary'}
-                                                                   className="mt-1">
-                                                                {isPaid ? 'Paid' : 'Pending'}
-                                                            </Badge>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </TabsContent>
-                                    </Tabs>
+                    {/* ======================================================= */}
+                    {/* ZAKŁADKA 1: AKTYWNE ZBIÓRKI */}
+                    {/* ======================================================= */}
+                    <TabsContent value="active" className="space-y-6">
+                        {collections
+                            .filter(c => c.active)
+                            .length === 0 ? (
+                            <Card>
+                                <CardContent className="flex flex-col items-center justify-center py-12">
+                                    <Wallet className="w-12 h-12 text-muted-foreground mb-4"/>
+                                    <p className="text-muted-foreground text-center">
+                                        No active collections currently.
+                                    </p>
                                 </CardContent>
                             </Card>
-                        );
-                    })}
-                </div>
+                        ) : (
+                            <div className="space-y-6">
+                                {collections
+                                    .filter(c => c.active)
+                                    .map((collection) => {
+                                        const stats = getCollectionStats(collection);
+                                        const childrenInClass = getChildrenForCollection(collection);
+                                        const paymentHistory = getPaymentHistory(collection.id);
+
+                                        return (
+                                            <Card key={collection.id}>
+                                                <CardHeader className="flex flex-col pt-4 justify-between">
+                                                    <CardDescription className="flex text-sm justify-between w-full">
+                                                        <div className="flex gap-4">
+                                                            <span> Status: Active </span>
+                                                            <span> Start: 20.06.2025 </span>
+                                                            <span> Due to: 30.06.2025 </span>
+                                                            <span> IBAN: PL73 2684 2569 3193 9584 0418 0182 </span>
+                                                        </div>
+                                                        {isTreasurer(collection.classId) && collection.active && (
+                                                            <Button
+                                                                variant="outline"
+                                                                className="mb-2"
+                                                                onClick={() => handleEditClick(collection)}
+                                                            >
+                                                                <Pencil className="mr-2 h-4 w-4"/> Edit
+                                                            </Button>
+                                                        )}
+                                                    </CardDescription>
+                                                    <div className="flex items-start justify-between w-full">
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <CardTitle>{collection.name}</CardTitle>
+                                                                {isTreasurer(collection.classId) && (
+                                                                    <Badge variant="secondary"
+                                                                           className="gap-2 py-0 m-0">
+                                                                        <Crown className="w-3 h-3"/>
+                                                                        Treasurer
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <CardDescription className="flex text-base">
+                                                                Class: {getClassName(collection.classId)}
+                                                            </CardDescription>
+                                                            <div className="flex justify-between">
+                                                                {collection.description && (
+                                                                    <p className="text-base mt-1 w-2/3">{collection.description}</p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <img src={collection.image || IMG} alt="Collection Image"
+                                                             className="w-48 h-32 object-cover rounded-lg"/>
+                                                    </div>
+                                                </CardHeader>
+                                                <CardContent className="space-y-6">
+                                                    <div className="grid grid-cols-4 gap-4">
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Amount Per
+                                                                Child</p>
+                                                            <p className="text-2xl">${stats.totalExpected.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Available
+                                                                money</p>
+                                                            <p className="text-2xl text-green-600">${stats.totalExpected.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Total
+                                                                Collected</p>
+                                                            <p className="text-2xl text-green-600">${stats.totalPaid.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Goal</p>
+                                                            <p className="text-2xl">${(collection.amountPerChild * stats.totalChildren).toFixed(2)}</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="space-y-2">
+                                                        <div className="flex items-center justify-between text-sm">
+                                                            <span>Collection Progress</span>
+                                                            <span>{Math.round(stats.progress)}%</span>
+                                                        </div>
+                                                        <Progress value={stats.progress}/>
+                                                    </div>
+
+                                                    <div className="flex justify-between w-full flex-wrap gap-2">
+                                                        <div className="flex gap-4">
+                                                            <Button
+                                                                variant="outline"
+                                                                padding="sm"
+                                                                onClick={() => {
+                                                                    setSelectedCollection(collection);
+                                                                    setPaymentAmount(collection.amountPerChild.toString());
+                                                                    setDepositType('child');
+                                                                    setDepositDescription('');
+                                                                    setIsPaymentDialogOpen(true);
+                                                                }}
+                                                            >
+                                                                <ArrowDown className="mr-2 h-4 w-4"/> Deposit
+                                                            </Button>
+                                                            {isTreasurer(collection.classId) && (
+                                                                <Button
+                                                                    variant="outline"
+                                                                    padding="sm"
+                                                                    onClick={() => {
+                                                                        setSelectedCollection(collection);
+                                                                        setWithdrawalAmount('');
+                                                                        setWithdrawType('collection');
+                                                                        setWithdrawalDescription('');
+                                                                        setIsWithdrawDialogOpen(true);
+                                                                    }}
+                                                                >
+                                                                    <ArrowUp className="mr-2 h-4 w-4"/> Withdraw
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                        <Button
+                                                            variant="outline"
+                                                            padding="sm"
+                                                            onClick={() => handleAttachmentClick(collection)}
+                                                        >
+                                                            <Paperclip className="mr-2 h-4 w-4"/> Upload Attachment
+                                                        </Button>
+                                                        <Button padding="sm"
+                                                                onClick={() => generateCollectionPDF(collection, payments, children)}>
+                                                            <ScrollText/> Generate Report
+                                                        </Button>
+
+                                                        {isTreasurer(collection.classId) && collection.active && (
+                                                            <Button
+                                                                variant="destructive"
+                                                                padding="md"
+                                                                onClick={() => setCollectionToClose(collection)}
+                                                            >
+                                                                Close Collection
+                                                            </Button>
+                                                        )}
+                                                        {!collection.active && (
+                                                            <Badge variant="destructive" className="py-2 px-4">
+                                                                Collection Closed
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+
+                                                    <Tabs defaultValue="payments">
+                                                        <TabsList className="grid w-full grid-cols-2">
+                                                            <TabsTrigger value="payments">Payment History</TabsTrigger>
+                                                            <TabsTrigger value="children">Children Status</TabsTrigger>
+                                                        </TabsList>
+
+                                                        <TabsContent value="payments" className="space-y-4">
+                                                            {paymentHistory.length === 0 ? (
+                                                                <p className="text-center text-muted-foreground py-8">
+                                                                    No payments yet
+                                                                </p>
+                                                            ) : (
+                                                                <div className="border rounded-lg">
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>Child</TableHead>
+                                                                                <TableHead>Paid By</TableHead>
+                                                                                <TableHead>Amount</TableHead>
+                                                                                <TableHead>Date</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            {paymentHistory.map((payment) => (
+                                                                                <TableRow key={payment.id}>
+                                                                                    <TableCell>{getChildName(payment.childId)}</TableCell>
+                                                                                    <TableCell>{getParentName(payment.paidByParentId)}</TableCell>
+                                                                                    <TableCell>${payment.amount.toFixed(2)}</TableCell>
+                                                                                    <TableCell>
+                                                                                        {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                    </TableCell>
+                                                                                </TableRow>
+                                                                            ))}
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            )}
+                                                        </TabsContent>
+
+                                                        <TabsContent value="children" className="space-y-3">
+                                                            {childrenInClass.map((child) => {
+                                                                const childPayments = payments.filter(
+                                                                    p => p.collectionId === collection.id && p.childId === child.id
+                                                                );
+                                                                const totalPaid = childPayments.reduce((sum, p) => sum + p.amount, 0);
+                                                                const isPaid = totalPaid >= collection.amountPerChild;
+
+                                                                return (
+                                                                    <div
+                                                                        key={child.id}
+                                                                        className="flex items-center justify-between p-3 border rounded-lg"
+                                                                    >
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div>
+                                                                                <p className="font-medium">{child.name}</p>
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    Parent: {getParentName(child.parentId)}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="text-right">
+                                                                            <p className="font-medium">
+                                                                                ${totalPaid.toFixed(2)} /
+                                                                                ${collection.amountPerChild.toFixed(2)}
+                                                                            </p>
+                                                                            <Badge
+                                                                                variant={isPaid ? 'default' : 'secondary'}
+                                                                                className="mt-1">
+                                                                                {isPaid ? 'Paid' : 'Pending'}
+                                                                            </Badge>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </TabsContent>
+                                                    </Tabs>
+                                                </CardContent>
+                                            </Card>
+                                        );
+                                    })}
+                            </div>
+                        )}
+                    </TabsContent>
+
+                    {/* ======================================================= */}
+                    {/* ZAKŁADKA 2: ZAMKNIĘTE ZBIÓRKI */}
+                    {/* ======================================================= */}
+                    <TabsContent value="closed" className="space-y-6">
+                        {collections
+                            .filter(c => !c.active)
+                            .length === 0 ? (
+                            <Card>
+                                <CardContent className="flex flex-col items-center justify-center py-12">
+                                    <ScrollText className="w-12 h-12 text-muted-foreground mb-4"/>
+                                    <p className="text-muted-foreground text-center">
+                                        No collections have been closed yet.
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            <div className="space-y-6">
+                                {collections
+                                    .filter(c => !c.active)
+                                    .map((collection) => {
+                                        const stats = getCollectionStats(collection);
+                                        const childrenInClass = getChildrenForCollection(collection);
+                                        const paymentHistory = getPaymentHistory(collection.id);
+
+                                        return (
+                                            <Card key={collection.id}>
+                                                <CardHeader
+                                                    className="flex flex-col pt-4 justify-between opacity-60">
+                                                    <CardDescription className="flex text-sm justify-between w-full">
+                                                        <div className="flex gap-4">
+                                                            <span> Status: Closed </span>
+                                                            <span> Start: 20.06.2025 </span>
+                                                            <span> Due to: 30.06.2025 </span>
+                                                            <span> IBAN: PL73 2684 2569 3193 9584 0418 0182 </span>
+                                                        </div>
+                                                        <Badge variant="destructive" className="py-2 px-4">
+                                                            Collection Closed
+                                                        </Badge>
+                                                    </CardDescription>
+                                                    <div className="flex items-start justify-between w-full">
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <CardTitle>{collection.name}</CardTitle>
+                                                                {isTreasurer(collection.classId) && (
+                                                                    <Badge variant="secondary"
+                                                                           className="gap-2 py-0 m-0">
+                                                                        <Crown className="w-3 h-3"/>
+                                                                        Treasurer
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <CardDescription className="flex text-base">
+                                                                Class: {getClassName(collection.classId)}
+                                                            </CardDescription>
+                                                            <div className="flex justify-between">
+                                                                {collection.description && (
+                                                                    <p className="text-base mt-1 w-2/3">{collection.description}</p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <img src={collection.image || IMG} alt="Collection Image"
+                                                             className="w-48 h-32 object-cover rounded-lg"/>
+                                                    </div>
+                                                </CardHeader>
+                                                <CardContent
+                                                    className="space-y-6 opacity-60">
+                                                    <div className="grid grid-cols-4 gap-4">
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Amount Per
+                                                                Child</p>
+                                                            <p className="text-2xl">${stats.totalExpected.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Available
+                                                                money</p>
+                                                            <p className="text-2xl text-green-600">${stats.totalExpected.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Total
+                                                                Collected</p>
+                                                            <p className="text-2xl text-green-600">${stats.totalPaid.toFixed(2)}</p>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Goal</p>
+                                                            <p className="text-2xl">${(collection.amountPerChild * stats.totalChildren).toFixed(2)}</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="space-y-2">
+                                                        <div className="flex items-center justify-between text-sm">
+                                                            <span>Collection Progress</span>
+                                                            <span>{Math.round(stats.progress)}%</span>
+                                                        </div>
+                                                        <Progress value={stats.progress}/>
+                                                    </div>
+
+                                                    <div className="flex justify-between w-full flex-wrap gap-2">
+                                                        <Button padding="sm"
+                                                                onClick={() => generateCollectionPDF(collection, payments, children)}>
+                                                            <ScrollText/> Generate Report
+                                                        </Button>
+                                                    </div>
+
+
+                                                    <Tabs defaultValue="payments">
+                                                        <TabsList className="grid w-full grid-cols-2">
+                                                            <TabsTrigger value="payments">Payment History</TabsTrigger>
+                                                            <TabsTrigger value="children">Children Status</TabsTrigger>
+                                                        </TabsList>
+                                                        <TabsContent value="payments" className="space-y-4">
+                                                            {paymentHistory.length === 0 ? (
+                                                                <p className="text-center text-muted-foreground py-8">No
+                                                                    payments yet</p>
+                                                            ) : (
+                                                                <div className="border rounded-lg">
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>Child</TableHead>
+                                                                                <TableHead>Paid By</TableHead>
+                                                                                <TableHead>Amount</TableHead>
+                                                                                <TableHead>Date</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            {paymentHistory.map((payment) => (
+                                                                                <TableRow key={payment.id}>
+                                                                                    <TableCell>{getChildName(payment.childId)}</TableCell>
+                                                                                    <TableCell>{getParentName(payment.paidByParentId)}</TableCell>
+                                                                                    <TableCell>${payment.amount.toFixed(2)}</TableCell>
+                                                                                    <TableCell>
+                                                                                        {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                    </TableCell>
+                                                                                </TableRow>
+                                                                            ))}
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            )}
+                                                        </TabsContent>
+                                                        <TabsContent value="children" className="space-y-3">
+                                                            {childrenInClass.map((child) => {
+                                                                const childPayments = payments.filter(
+                                                                    p => p.collectionId === collection.id && p.childId === child.id
+                                                                );
+                                                                const totalPaid = childPayments.reduce((sum, p) => sum + p.amount, 0);
+                                                                const isPaid = totalPaid >= collection.amountPerChild;
+
+                                                                return (
+                                                                    <div
+                                                                        key={child.id}
+                                                                        className="flex items-center justify-between p-3 border rounded-lg"
+                                                                    >
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div>
+                                                                                <p className="font-medium">{child.name}</p>
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    Parent: {getParentName(child.parentId)}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="text-right">
+                                                                            <p className="font-medium">
+                                                                                ${totalPaid.toFixed(2)} /
+                                                                                ${collection.amountPerChild.toFixed(2)}
+                                                                            </p>
+                                                                            <Badge
+                                                                                variant={isPaid ? 'default' : 'secondary'}
+                                                                                className="mt-1">
+                                                                                {isPaid ? 'Paid' : 'Pending'}
+                                                                            </Badge>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </TabsContent>
+                                                    </Tabs>
+                                                </CardContent>
+                                            </Card>
+                                        );
+                                    })}
+                            </div>
+                        )}
+                    </TabsContent>
+                </Tabs>
             )}
+
 
             {/* Payment Dialog */}
             <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Make Payment</DialogTitle>
+                        <DialogTitle>Deposit</DialogTitle>
                         <DialogDescription>
-                            Record a payment for {selectedCollection?.name}
+                            Pay for child or deposit for collection
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleMakePayment} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="child">Select Child</Label>
-                            <Select value={selectedChildId} onValueChange={setSelectedChildId} required>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Choose a child"/>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {selectedCollection && getChildrenForCollection(selectedCollection).map((child) => (
-                                        <SelectItem key={child.id} value={child.id}>
-                                            {child.name}
-                                            {child.parentId === currentParent.id && ' (Your child)'}
-                                            {child.parentId !== currentParent.id && ` (${getParentName(child.parentId)})`}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+
+                        <div className="flex justify-center bg-gray-100 rounded-lg p-1">
+                            <Button
+                                type="button"
+                                variant={depositType === 'child' ? 'default' : 'ghost'}
+                                onClick={() => setDepositType('child')}
+                                className="flex-1"
+                            >
+                                Pay for child
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={depositType === 'collection' ? 'default' : 'ghost'}
+                                onClick={() => setDepositType('collection')}
+                                className="flex-1"
+                            >
+                                Deposit
+                            </Button>
                         </div>
+
                         <div className="space-y-2">
                             <Label htmlFor="paymentAmount">Amount ($)</Label>
                             <Input
@@ -534,16 +1004,218 @@ export function CollectionsPanel({currentParent}: CollectionsPanelProps) {
                                 onChange={(e) => setPaymentAmount(e.target.value)}
                                 required
                             />
-                            {selectedCollection && (
+                            {selectedCollection && depositType === 'child' && (
                                 <p className="text-sm text-muted-foreground">
                                     Suggested amount: ${selectedCollection.amountPerChild.toFixed(2)}
                                 </p>
                             )}
                         </div>
-                        <Button type="submit" className="w-full">Record Payment</Button>
+                        {depositType === 'collection' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="depositDescription">Description</Label>
+                                <Textarea
+                                    id="depositDescription"
+                                    placeholder="e.g., Transfer from a school event, general funding."
+                                    value={depositDescription}
+                                    onChange={(e) => setDepositDescription(e.target.value)}
+                                    rows={2}
+                                />
+                            </div>
+                        )}
+                        {depositType === 'child' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="child">Child</Label>
+                                <Select value={selectedChildId} onValueChange={setSelectedChildId}
+                                        required={depositType === 'child'}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Choose a child"/>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {selectedCollection && getChildrenForCollection(selectedCollection).map((child) => (
+                                            <SelectItem key={child.id} value={child.id}>
+                                                {child.name}
+                                                {child.parentId === currentParent.id ? ' (Your child)' : ` (${getParentName(child.parentId)})`}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                        <Button type="submit" className="w-full">Deposit</Button>
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <Dialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Withdrawal</DialogTitle>
+                        <DialogDescription>
+                            Withdraw money for child or general withdrawal from collection
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleMakeWithdrawal} className="space-y-4">
+
+                        <div className="flex justify-center bg-gray-100 rounded-lg p-1">
+                            <Button
+                                type="button"
+                                variant={withdrawType === 'child' ? 'default' : 'ghost'}
+                                onClick={() => setWithdrawType('child')}
+                                className="flex-1"
+                            >
+                                Withdraw for child
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={withdrawType === 'collection' ? 'default' : 'ghost'}
+                                onClick={() => setWithdrawType('collection')}
+                                className="flex-1"
+                            >
+                                General Withdrawal
+                            </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="withdrawalAmount">Amount ($)</Label>
+                            <Input
+                                id="withdrawalAmount"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0.00"
+                                value={withdrawalAmount}
+                                onChange={(e) => setWithdrawalAmount(e.target.value)}
+                                required
+                            />
+                        </div>
+
+                        {withdrawType === 'collection' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="withdrawalDescription">Description</Label>
+                                <Textarea
+                                    id="withdrawalDescription"
+                                    placeholder="e.g., Payment for bus transport, refund to parent."
+                                    value={withdrawalDescription}
+                                    onChange={(e) => setWithdrawalDescription(e.target.value)}
+                                    rows={2}
+                                    required
+                                />
+                            </div>
+                        )}
+
+                        {withdrawType === 'child' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="withdrawalChild">Child</Label>
+                                <Select value={withdrawalChildId} onValueChange={setWithdrawalChildId}
+                                        required={withdrawType === 'child'}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Choose a child"/>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {selectedCollection && getChildrenForCollection(selectedCollection).map((child) => (
+                                            <SelectItem key={child.id} value={child.id}>
+                                                {child.name}
+                                                {child.parentId === currentParent.id ? ' (Your child)' : ` (${getParentName(child.parentId)})`}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                        <Button type="submit" className="w-full">Record Withdrawal</Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                className="hidden"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+            />
+
+            <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                className="hidden"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+            />
+
+            <input
+                type="file"
+                ref={imageInputRef}
+                onChange={handleImageChange}
+                className="hidden"
+                accept="image/*"
+            />
+
+            <Dialog open={isAttachmentDialogOpen} onOpenChange={setIsAttachmentDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Confirm Attachment Upload</DialogTitle>
+                        <DialogDescription>
+                            Confirm uploading this file to **{uploadCollection?.name}**.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {selectedFile && (
+                        <div className="space-y-2">
+                            <p className="font-semibold">File Details:</p>
+                            <Table>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell className="font-medium">Name</TableCell>
+                                        <TableCell>{selectedFile.name}</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="font-medium">Type</TableCell>
+                                        <TableCell>{selectedFile.type || 'N/A'}</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="font-medium">Size</TableCell>
+                                        <TableCell>{(selectedFile.size / 1024).toFixed(2)} KB</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                    <div className="flex justify-end gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsAttachmentDialogOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button onClick={handleAttachmentUpload}>
+                            Upload File
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <ReusableAlertDialog
+                open={!!collectionToClose}
+                onOpenChange={() => setCollectionToClose(null)}
+                title="Confirm Collection Closure"
+                description={
+                    <>
+                        Are you sure you want to close the collection:
+                        <span className="font-bold text-foreground ml-1">
+                {collectionToClose?.name}
+            </span>?
+                        No further deposits or withdrawals will be allowed. This action can be reversed if necessary.
+                    </>
+                }
+
+                actionText="Close Collection"
+                onAction={handleCloseCollection}
+                actionVariant="destructive"
+                cancelText="Cancel"
+            />
+
         </div>
     );
 }

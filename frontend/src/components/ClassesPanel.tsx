@@ -26,7 +26,9 @@ import {
     AlertDialogDescription, AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle
-} from "./ui/alert-dialog.js";
+} from "./ui/alert-dialog";
+import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar.js";
+import {generateClassPDF} from "../lib/pdf-generator.js";
 
 interface ClassesPanelProps {
     currentParent: Parent;
@@ -42,6 +44,9 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
     const [classToDelete, setClassToDelete] = useState<Class | null>(null);
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+    const [selectedClassForMembers, setSelectedClassForMembers] = useState<Class | null>(null);
+    const [childToKick, setChildToKick] = useState<Child | null>(null);
+
     useEffect(() => {
         loadData();
     }, [currentParent]);
@@ -53,18 +58,15 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
 
         setClasses(allClasses);
 
-        // Get classes where current parent is treasurer
         const treasurerClasses = allClasses.filter(c => c.treasurerId === currentParent.id);
         setMyClasses(treasurerClasses);
 
-        // Get all children from all parents who are in my classes
         const myClassIds = treasurerClasses.map(c => c.id);
         const childrenInMyClasses = allChildren.filter(c =>
             c.classId && myClassIds.includes(c.classId)
         );
         setChildren(childrenInMyClasses);
 
-        // Get pending approvals for my classes
         const myPendingApprovals = allApprovals.filter(a =>
             myClassIds.includes(a.classId)
         );
@@ -94,7 +96,7 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         toast.success('Class created successfully! You are now the treasurer.');
     };
 
-    const handleDeleteClass = ()=> {
+    const handleDeleteClass = () => {
         if (!classToDelete) return;
 
         storage.deleteClass(classToDelete.id);
@@ -117,6 +119,30 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         loadData();
     };
 
+    const handleKickChild = () => {
+        if (!childToKick) return;
+
+        storage.updateChild(childToKick.id, {
+            classId: undefined,
+            approved: undefined
+        });
+
+        const approval = storage.getPendingApprovals().find(a => a.childId === childToKick.id);
+        if (approval) {
+            storage.removePendingApproval(approval.id);
+        }
+
+        loadData();
+        setChildToKick(null);
+        if (selectedClassForMembers) {
+            const updatedChildren = storage.getChildren().filter(c => c.classId === selectedClassForMembers.id && c.approved);
+            setSelectedClassForMembers(prev => prev ? {...prev, children: updatedChildren as any} : null);
+        }
+
+        toast.success(`${childToKick.name} has been removed from the class.`);
+    }
+
+
     const copyClassCode = (code: string) => {
         navigator.clipboard.writeText(code);
         setCopiedCode(code);
@@ -129,7 +155,7 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         return allChildren.find(c => c.id === childId)?.name || 'Unknown';
     };
 
-    const getParentName = (childId: string) => {
+    const getChildParentName = (childId: string) => {
         const allChildren = storage.getChildren();
         const child = allChildren.find(c => c.id === childId);
         if (!child) return 'Unknown';
@@ -222,7 +248,7 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                                 className="text-destructive hover:text-destructive"
                                                 onClick={() => setClassToDelete(classData)}
                                         >
-                                            <Trash2 className="w-4 h-4" />
+                                            <Trash2 className="w-4 h-4"/>
                                         </Button>
                                     </CardHeader>
                                     <CardContent className="space-y-3">
@@ -246,12 +272,16 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                             Share this code with parents to join
                                         </p>
                                         <div className="flex justify-between gap-10">
-                                            <Button className="font-normal flex-1">
-                                                <LucideUsersRound/>
+                                            <Button
+                                                className="font-normal flex-1"
+                                                onClick={() => setSelectedClassForMembers(classData)}
+                                            >
+                                                <LucideUsersRound className="mr-2 h-4 w-4"/>
                                                 Show members
                                             </Button>
-                                            <Button className="font-normal flex-1">
-                                                <ScrollText/>
+                                            <Button className="font-normal flex-1"
+                                                    onClick={() => generateClassPDF(classData)}>
+                                                <ScrollText className="mr-2 h-4 w-4"/>
                                                 Generate Report
                                             </Button>
                                         </div>
@@ -282,7 +312,8 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                             <div>
                                                 <p className="font-medium">{getChildName(approval.childId)}</p>
                                                 <p className="text-sm text-muted-foreground">
-                                                    Parent: {getParentName(approval.childId)} • Class: {classData?.name}
+                                                    Parent: {getChildParentName(approval.childId)} •
+                                                    Class: {classData?.name}
                                                 </p>
                                             </div>
                                             <div className="flex gap-2">
@@ -317,12 +348,12 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                         <AlertDialogTitle>Delete Class</AlertDialogTitle>
                         <AlertDialogDescription>
                             Are you sure you want to delete <span className="font-bold text-foreground">
-        {classToDelete?.name}
-    </span> This action cannot be undone.
+                                {classToDelete?.name}
+                            </span>? This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteClass}
                                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
                             Delete
@@ -331,6 +362,69 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                 </AlertDialogContent>
             </AlertDialog>
 
+            <Dialog open={!!selectedClassForMembers} onOpenChange={() => setSelectedClassForMembers(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Members of {selectedClassForMembers?.name}</DialogTitle>
+                        <DialogDescription>
+                            {getClassStudentCount(selectedClassForMembers?.id || '')} approved student(s)
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[400px] overflow-y-auto space-y-2">
+                        {children
+                            .filter(c => c.classId === selectedClassForMembers?.id && c.approved)
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map((child) => (
+                                <div key={child.id}
+                                     className="flex items-center justify-between border-b last:border-b-0 py-2">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="size-8">
+                                            <AvatarImage src={child.avatar} alt={child.name}/>
+                                            <AvatarFallback>{child.name[0]}</AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <p className="font-medium">{child.name}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                Parent: {getChildParentName(child.id)}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-destructive hover:text-destructive"
+                                        onClick={() => setChildToKick(child)}
+                                    >
+                                        <Trash2 className="w-4 h-4"/>
+                                    </Button>
+                                </div>
+                            ))}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={!!childToKick} onOpenChange={() => setChildToKick(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Remove Child from Class</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to remove <span
+                            className="font-bold text-foreground">{childToKick?.name}</span> from <span
+                            className="font-bold text-foreground">{selectedClassForMembers?.name}</span>?
+                            This action will unenroll the child and remove any pending payments/requests.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleKickChild}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            Remove
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

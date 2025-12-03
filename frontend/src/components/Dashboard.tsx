@@ -29,7 +29,7 @@ interface DashboardProps {
 }
 
 export function Dashboard({currentParent, onLogout}: DashboardProps) {
-    const [activeTab, setActiveTab] = useState('children');
+    const [activeTab, setActiveTab] = useState(currentParent.isAdmin ? 'adminPanel' : 'children');
 
     const handleLogout = () => {
         storage.setCurrentParent(null);
@@ -43,7 +43,7 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
                 <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between">
                         <button
-                            onClick={() => setActiveTab("children")}
+                            onClick={() => setActiveTab(currentParent.isAdmin ? 'adminPanel' : 'children')}
                             className="flex items-center gap-3 hover:opacity-80 transition p-1 rounded"
                         >
                             <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
@@ -90,7 +90,7 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
 
             {/* Main Content */}
             <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-                {currentParent.isAdmin ? <AdminPanel currentParent={currentParent}/> : (
+                {!currentParent.isAdmin && (
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
                         {(activeTab == "children" || activeTab == "classes" || activeTab == "collections") && (
                             <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8">
@@ -139,6 +139,18 @@ export function Dashboard({currentParent, onLogout}: DashboardProps) {
                     </Tabs>
 
                 )}
+
+                {currentParent.isAdmin &&
+                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                        <TabsContent value="chat">
+                            <ChatPanel currentParent={currentParent}/>
+                        </TabsContent>
+                        <TabsContent value="adminPanel">
+                            <AdminPanel currentParent={currentParent}/>
+                        </TabsContent>
+
+                    </Tabs>
+                }
             </main>
         </div>
     )

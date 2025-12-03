@@ -3,7 +3,15 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/ca
 import {Button} from './ui/button';
 import {Input} from './ui/input';
 import {Label} from './ui/label';
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from './ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger
+} from './ui/dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -20,6 +28,8 @@ import {Child, Parent, Class} from '../types';
 import {storage, generateId} from '../lib/storage';
 import {toast} from 'sonner';
 import {Plus, UserPlus, Check, Clock, Trash2, Upload, ScrollText, EditIcon} from 'lucide-react';
+import {ReusableAlertDialog} from "./ui/reusable-alert-dialog.js";
+import {generateChildPDF} from "../lib/pdf-generator.js";
 
 interface ChildrenPanelProps {
     currentParent: Parent;
@@ -41,7 +51,9 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
     const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
     const [selectedChild, setSelectedChild] = useState<Child | null>(null);
     const [childToDelete, setChildToDelete] = useState<Child | null>(null);
+    const [childToCancel, setChildToCancel] = useState<Child | null>(null);
     const [childToEdit, setChildToEdit] = useState<Child | null>(null);
+    const [withdrawChildFromClass, setWithdrawChildFromClass] = useState<Child | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Form states
@@ -61,7 +73,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             const [firstName, ...lastNameParts] = childToEdit.name.split(" ");
 
             setChildFirstName(firstName || '');
-            setChildLastName(lastNameParts.join(' ') || ''); // Łączymy resztę w nazwisko
+            setChildLastName(lastNameParts.join(' ') || '');
             setDateOfBirth(childToEdit.dateOfBirth || '');
 
             setUploadedPhoto(childToEdit.avatar && !AVATAR_OPTIONS.includes(childToEdit.avatar) ? childToEdit.avatar : null);
@@ -170,7 +182,6 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             return;
         }
 
-        // Add to pending approvals
         const approval = {
             id: generateId(),
             childId: selectedChild.id,
@@ -187,6 +198,25 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
         setIsJoinDialogOpen(false);
         toast.success('Join request sent! Waiting for treasurer approval.');
     };
+
+    const handleWithdrawFromClass = () => {
+        if(!withdrawChildFromClass) return;
+        storage.updateChild(withdrawChildFromClass.id, {classId: undefined, approved: false});
+        loadData();
+        toast.success(`${withdrawChildFromClass.name} has been withdrawn from class.`);
+    };
+
+    const handleCancelFromClass = () => {
+        if(!childToCancel) return;
+        storage.updateChild(childToCancel.id, {classId: undefined});
+
+        const approvals = storage.getPendingApprovals()
+        storage.removePendingApproval(approvals.find(f=> f.childId == childToCancel.id).id)
+
+        loadData();
+        toast.success(`${childToCancel.name} request join to class has been canceled.`);
+    };
+
 
     const getClassName = (classId?: string) => {
         if (!classId) return null;
@@ -381,10 +411,11 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                     </Button>
                                 ) : child.approved ? (
                                     <div>
-                                        <Badge variant="default" className="w-full justify-center">
+                                        <Badge variant="default" className="w-full justify-center cursor-pointer" onClick={() => generateChildPDF(child)}>
                                             <ScrollText className="w-5 h-5"/> Generate Report
                                         </Badge>
-                                        <Badge variant="destructive" className="w-full justify-center">
+                                        <Badge variant="destructive" className="w-full justify-center cursor-pointer"
+                                               onClick={() => setWithdrawChildFromClass(child)}>
                                             Withdraw from class
                                         </Badge>
                                     </div>
@@ -393,7 +424,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                         <Badge variant="secondary" className="w-full justify-center">
                                             Waiting for Approval
                                         </Badge>
-                                        <Badge variant="destructive" className="w-full justify-center">
+                                        <Badge variant="destructive" className="w-full justify-center cursor-pointer" onClick={()=>setChildToCancel(child)}>
                                             Cancel joining
                                         </Badge>
                                     </div>
@@ -403,6 +434,38 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                     ))}
                 </div>
             )}
+
+            <ReusableAlertDialog
+                open={!!withdrawChildFromClass}
+                onOpenChange={() => setWithdrawChildFromClass(null)}
+                title="Withdraw from class"
+                description={
+                    <>
+                        Are you sure you want to withdraw{" "}
+                        <b>{withdrawChildFromClass?.name}</b> from class{" "}
+                        <b>{storage.getClassNameById(withdrawChildFromClass?.classId)}</b>?
+                    </>
+                }
+                cancelText="Cancel"
+                actionText="Delete"
+                actionVariant="destructive"
+                onAction={handleWithdrawFromClass}
+            />
+
+            <ReusableAlertDialog
+                open={!!childToCancel}
+                onOpenChange={() => setChildToCancel(null)}
+                title="Cancel joining"
+                description={
+                    <>
+                        Are you sure you want to cancel joining to class?
+                    </>
+                }
+                cancelText="Cancel"
+                actionText="Cancel joining"
+                actionVariant="destructive"
+                onAction={handleCancelFromClass}
+            />
 
             <Dialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen}>
                 <DialogContent>
