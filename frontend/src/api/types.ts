@@ -1,5 +1,6 @@
 export interface Parent {
     id: string;
+    password: string;
     name: string;
     email: string;
     balance: number;
