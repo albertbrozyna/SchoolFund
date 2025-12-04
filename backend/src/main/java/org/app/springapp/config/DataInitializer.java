@@ -5,6 +5,7 @@ import org.app.springapp.common.enums.TransactionType;
 import org.app.springapp.entity.*;
 import org.app.springapp.service.*;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,6 +21,7 @@ public class DataInitializer implements CommandLineRunner {
     private final PaymentService paymentService;
     private final TransactionService transactionService;
     private final MessageService messageService;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) {
@@ -35,7 +37,7 @@ public class DataInitializer implements CommandLineRunner {
 
         Parent parent1 = new Parent(
             "p1",
-            "password123",
+            passwordEncoder.encode("password123"),
             "Anna Kowalska",
             "anna@test.com",
             500.0,
@@ -49,7 +51,7 @@ public class DataInitializer implements CommandLineRunner {
 
         Parent parent2 = new Parent(
             "p2",
-            "alamakota12",
+            passwordEncoder.encode("alamakota12"),
             "Marek Nowak",
             "marek@test.com",
             300.0,

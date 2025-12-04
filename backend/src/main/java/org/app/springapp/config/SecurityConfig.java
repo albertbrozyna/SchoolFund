@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers(
+                    "/api/parent/**",
                     "/api/admin/**",
                     "/api/parents/**",
                     "/api/children/**",
