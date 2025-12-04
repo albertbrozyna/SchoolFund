@@ -1,55 +1,60 @@
-import {Parent} from "../types/index.js";
-import React, {useEffect, useState} from "react";
-import {Card, CardDescription, CardHeader, CardTitle} from "./ui/card.js";
-import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar.js";
-import {CardGroup} from "react-bootstrap";
-import {Button} from "./ui/button.js";
-import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription} from "./ui/dialog.js";
-import {Input} from "./ui/input.js";
-import {Label} from "./ui/label.js";
-import {storage} from "../lib/storage.js";
-import {toast} from "sonner";
+import React, { useEffect, useState } from "react";
+import { Parent } from "../api/types";
+import { toast } from "sonner";
+import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { Button } from "./ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription
+} from "./ui/dialog";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
 
-interface CollectionsPanelProps {
+// TODO: Dodasz do backendu i do api/index.ts:
+async function updateParentProfile(parentId: string, data: Partial<Parent>) {
+    console.log("API: updateParentProfile", parentId, data);
+    return Promise.resolve();
+}
+
+async function changePassword(parentId: string, currentPassword: string, newPassword: string) {
+    console.log("API: changePassword", parentId, currentPassword, newPassword);
+    return Promise.resolve();
+}
+
+interface SettingsPanelProps {
     currentParent: Parent;
 }
 
-export function SettingsPanel({currentParent}: CollectionsPanelProps) {
-    const [name, setName] = useState(currentParent.name);
+export function SettingsPanel({ currentParent }: SettingsPanelProps) {
     const [email, setEmail] = useState(currentParent.email);
-    const [dateOfBirth, setDateOfBirth] = useState(currentParent.dateOfBirth || '');
-    const [phone, setPhone] = useState(currentParent.phone || '');
+    const [dateOfBirth, setDateOfBirth] = useState(currentParent.dateOfBirth || "");
+    const [phone, setPhone] = useState(currentParent.phone || "");
+
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-
     const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-    const [currentPassword, setCurrentPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
 
-    const [firstName, ...lastNameParts] = currentParent.name.split(" ");
-    const initialFirstName = firstName || '';
-    const initialLastName = lastNameParts.join(' ') || '';
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
 
-    const [editFirstName, setEditFirstName] = useState(initialFirstName);
-    const [editLastName, setEditLastName] = useState(initialLastName);
+    // Rozbijanie imienia
+    const [editFirstName, setEditFirstName] = useState("");
+    const [editLastName, setEditLastName] = useState("");
 
     useEffect(() => {
-        setName(currentParent.name);
+        const [first, ...lastParts] = currentParent.name.split(" ");
+        setEditFirstName(first || "");
+        setEditLastName(lastParts.join(" ") || "");
         setEmail(currentParent.email);
-        setDateOfBirth(currentParent.dateOfBirth || '');
-        setPhone(currentParent.phone || '');
+        setDateOfBirth(currentParent.dateOfBirth || "");
+        setPhone(currentParent.phone || "");
     }, [currentParent]);
 
-    useEffect(() => {
-        const [firstName, ...lastNameParts] = currentParent.name.split(" ");
-        setEditFirstName(firstName || '');
-        setEditLastName(lastNameParts.join(' ') || '');
-        setEmail(currentParent.email);
-        setDateOfBirth(currentParent.dateOfBirth || '');
-        setPhone(currentParent.phone || '');
-    }, [currentParent]);
-
-    const handleSaveProfile = (e: React.FormEvent) => {
+    const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!editFirstName.trim() || !editLastName.trim() || !email.trim()) {
@@ -58,31 +63,23 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
         }
 
         const fullName = `${editFirstName.trim()} ${editLastName.trim()}`;
-
-        const updates = {
+        const updates: Partial<Parent> = {
             name: fullName,
-            email: email,
+            email,
             dateOfBirth: dateOfBirth || undefined,
-            phone: phone || undefined,
+            phone: phone || undefined
         };
 
-        storage.updateParent(currentParent.id, updates);
-
-        toast.success("Profile updated successfully!");
-        setIsEditDialogOpen(false);
+        try {
+            await updateParentProfile(currentParent.id, updates);
+            toast.success("Profile updated successfully!");
+            setIsEditDialogOpen(false);
+        } catch (err: any) {
+            toast.error(err.message || "Failed to update profile.");
+        }
     };
 
-    const handleEditClick = () => {
-        const [firstName, ...lastNameParts] = currentParent.name.split(" ");
-        setEditFirstName(firstName || '');
-        setEditLastName(lastNameParts.join(' ') || '');
-        setEmail(currentParent.email);
-        setDateOfBirth(currentParent.dateOfBirth || '');
-        setPhone(currentParent.phone || '');
-        setIsEditDialogOpen(true);
-    };
-
-    const handleChangePassword = (e: React.FormEvent) => {
+    const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!currentPassword || !newPassword || !confirmPassword) {
@@ -96,16 +93,20 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
         }
 
         if (newPassword !== confirmPassword) {
-            toast.error("New passwords do not match.");
+            toast.error("Passwords do not match.");
             return;
         }
 
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-        setIsPasswordDialogOpen(false);
-
-        toast.success("Password changed successfully!");
+        try {
+            await changePassword(currentParent.id, currentPassword, newPassword);
+            toast.success("Password changed successfully!");
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setIsPasswordDialogOpen(false);
+        } catch (err: any) {
+            toast.error(err.message || "Failed to change password.");
+        }
     };
 
     return (
@@ -115,8 +116,8 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                     <h2>Settings</h2>
                     <p className="text-muted-foreground">Change your personal information.</p>
                 </div>
-
             </div>
+
             <Card className="pb-6">
                 <CardHeader className="flex gap-3 justify-between">
                     <CardTitle className="flex gap-3">
@@ -125,21 +126,22 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                             <AvatarFallback>Photo</AvatarFallback>
                         </Avatar>
 
-                    <CardDescription className="flex flex-col justify-around text-xl font-normal h-48 py-5">
-                        <span>Name: <span className="text-black">{currentParent.name}</span></span>
-                        <span>E-mail: <span className="text-black">{currentParent.email}</span></span>
-                        <span>Date of birth: <span className="text-black">{currentParent.dateOfBirth}</span></span>
-                        <span>Phone: <span className="text-black">{currentParent.phone}</span></span>
-                    </CardDescription>
+                        <CardDescription className="flex flex-col justify-around text-xl font-normal h-48 py-5">
+                            <span>Name: <span className="text-black">{currentParent.name}</span></span>
+                            <span>E-mail: <span className="text-black">{currentParent.email}</span></span>
+                            <span>Date of birth: <span className="text-black">{currentParent.dateOfBirth}</span></span>
+                            <span>Phone: <span className="text-black">{currentParent.phone}</span></span>
+                        </CardDescription>
                     </CardTitle>
-                    <CardGroup className="flex flex-col gap-2 justify-center h-48">
-                        <Button variant="outline" padding="xxl" onClick={handleEditClick}>
+
+                    <div className="flex flex-col gap-2 justify-center h-48">
+                        <Button variant="outline" onClick={() => setIsEditDialogOpen(true)}>
                             Edit Profile
                         </Button>
                         <Button onClick={() => setIsPasswordDialogOpen(true)}>
                             Change Password
                         </Button>
-                    </CardGroup>
+                    </div>
                 </CardHeader>
             </Card>
 
@@ -147,12 +149,10 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Edit Profile</DialogTitle>
-                        <DialogDescription>
-                            Update your personal information.
-                        </DialogDescription>
+                        <DialogDescription>Update your personal information.</DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleSaveProfile} className="space-y-4">
 
+                    <form onSubmit={handleSaveProfile} className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label htmlFor="editFirstName">First Name</Label>
@@ -163,6 +163,7 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                                     required
                                 />
                             </div>
+
                             <div className="space-y-2">
                                 <Label htmlFor="editLastName">Last Name</Label>
                                 <Input
@@ -195,6 +196,7 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                                     onChange={(e) => setDateOfBirth(e.target.value)}
                                 />
                             </div>
+
                             <div className="space-y-2">
                                 <Label htmlFor="editPhone">Phone</Label>
                                 <Input
@@ -217,12 +219,10 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Change Password</DialogTitle>
-                        <DialogDescription>
-                            Update your password for security.
-                        </DialogDescription>
+                        <DialogDescription>Update your password for security.</DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleChangePassword} className="space-y-4">
 
+                    <form onSubmit={handleChangePassword} className="space-y-4">
                         <div className="space-y-2">
                             <Label htmlFor="currentPassword">Current Password</Label>
                             <Input
@@ -264,8 +264,6 @@ export function SettingsPanel({currentParent}: CollectionsPanelProps) {
                     </form>
                 </DialogContent>
             </Dialog>
-
         </div>
-    )
-        ;
+    );
 }

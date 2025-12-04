@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, ReactNode} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
 import {Button} from './ui/button';
 import {Input} from './ui/input';
@@ -7,7 +7,6 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
     DialogTrigger
@@ -24,8 +23,17 @@ import {
 } from './ui/alert-dialog';
 import {Avatar, AvatarFallback, AvatarImage} from './ui/avatar';
 import {Badge} from './ui/badge';
-import {Child, Parent, Class} from '../types';
-import {storage, generateId} from '../lib/storage';
+import type { Child, Parent, ClassRoom as Class, Payment } from '../api/types';
+import {
+    getMyChildren,
+    createChild,
+    updateChild,
+    deleteChild,
+    joinClass,
+    withdrawFromClass,
+    cancelJoin,
+    getClasses, getCollectionsByClassIds, getPaymentsForCollection,
+} from '../api';
 import {toast} from 'sonner';
 import {Plus, UserPlus, Check, Clock, Trash2, Upload, ScrollText, EditIcon} from 'lucide-react';
 import {ReusableAlertDialog} from "./ui/reusable-alert-dialog.js";
@@ -77,7 +85,11 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             setDateOfBirth(childToEdit.dateOfBirth || '');
 
             setUploadedPhoto(childToEdit.avatar && !AVATAR_OPTIONS.includes(childToEdit.avatar) ? childToEdit.avatar : null);
-            setSelectedAvatar(AVATAR_OPTIONS.includes(childToEdit.avatar) ? childToEdit.avatar : AVATAR_OPTIONS[0]);
+            setSelectedAvatar(
+                AVATAR_OPTIONS.includes(childToEdit.avatar ?? '')
+                    ? (childToEdit.avatar as string)
+                    : AVATAR_OPTIONS[0]
+            );
         } else {
             setChildFirstName('');
             setChildLastName('');
@@ -87,11 +99,18 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
         }
     }, [childToEdit]);
 
-    const loadData = () => {
-        const allChildren = storage.getChildren();
-        const myChildren = allChildren.filter(c => c.parentId === currentParent.id);
-        setChildren(myChildren);
-        setClasses(storage.getClasses());
+    const loadData = async () => {
+        try {
+            const [childrenRes, classesRes] = await Promise.all([
+                getMyChildren(currentParent.id),
+                getClasses({ onlyActive: true }),
+            ]);
+
+            setChildren(childrenRes);
+            setClasses(classesRes as any);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to load children data');
+        }
     };
 
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,7 +124,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
         }
     };
 
-    const handleAddChild = (e: React.FormEvent) => {
+    const handleAddChild = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!childFirstName.trim() || !childLastName.trim()) {
@@ -113,29 +132,29 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             return;
         }
 
-        const newChild: Child = {
-            id: generateId(),
-            parentId: currentParent.id,
-            name: childFirstName + " " + childLastName,
-            avatar: uploadedPhoto || selectedAvatar,
-            dateOfBirth: dateOfBirth || undefined,
-            createdAt: new Date().toISOString(),
-        };
+        try {
+            await createChild({
+                parentId: currentParent.id,
+                name: `${childFirstName} ${childLastName}`,
+                avatar: uploadedPhoto || selectedAvatar,
+                dateOfBirth: dateOfBirth || undefined,
+            });
 
-        storage.addChild(newChild);
-        loadData();
-        setChildFirstName('');
-        setChildLastName('');
-        setSelectedAvatar(AVATAR_OPTIONS[0]);
-        setDateOfBirth('');
-        setUploadedPhoto(null);
-        setIsAddDialogOpen(false);
-        toast.success('Child added successfully!');
+            await loadData();
+            setChildFirstName('');
+            setChildLastName('');
+            setSelectedAvatar(AVATAR_OPTIONS[0]);
+            setDateOfBirth('');
+            setUploadedPhoto(null);
+            setIsAddDialogOpen(false);
+            toast.success('Child added successfully!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to add child');
+        }
     };
 
-    const handleEditChild = (e: React.FormEvent) => {
+    const handleEditChild = async (e: React.FormEvent) => {
         e.preventDefault();
-
         if (!childToEdit) return;
 
         if (!childFirstName.trim() || !childLastName.trim()) {
@@ -143,80 +162,71 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             return;
         }
 
-        const updatedChildData: Partial<Child> = {
-            name: childFirstName + " " + childLastName,
-            avatar: uploadedPhoto || selectedAvatar,
-            dateOfBirth: dateOfBirth || undefined,
-        };
+        try {
+            await updateChild(childToEdit.id, {
+                name: `${childFirstName} ${childLastName}`,
+                avatar: uploadedPhoto || selectedAvatar,
+                dateOfBirth: dateOfBirth || undefined,
+            });
 
-        storage.updateChild(childToEdit.id, updatedChildData);
-
-        loadData();
-        setChildToEdit(null);
-        toast.success('Child updated successfully!');
+            await loadData();
+            setChildToEdit(null);
+            toast.success('Child updated successfully!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to update child');
+        }
     };
 
-    const handleDeleteChild = () => {
+    const handleDeleteChild = async () => {
         if (!childToDelete) return;
 
-        storage.deleteChild(childToDelete.id);
-        loadData();
-        setChildToDelete(null);
-        toast.success('Child deleted successfully');
+        try {
+            await deleteChild(childToDelete.id);
+            await loadData();
+            setChildToDelete(null);
+            toast.success('Child deleted successfully');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete child');
+        }
     };
 
-    const handleJoinClass = (e: React.FormEvent) => {
+    const handleJoinClass = async (e: React.FormEvent) => {
         e.preventDefault();
-
         if (!selectedChild) return;
 
-        const classData = classes.find(c => c.code === classCode.toUpperCase());
-
-        if (!classData) {
-            toast.error('Invalid class code');
-            return;
+        try {
+            await joinClass(selectedChild.id, classCode);
+            await loadData();
+            setClassCode('');
+            setSelectedChild(null);
+            setIsJoinDialogOpen(false);
+            toast.success('Join request sent! Waiting for treasurer approval.');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to join class');
         }
+    };
 
-        if (selectedChild.classId === classData.id) {
-            toast.error('Child is already in this class');
-            return;
+    const handleWithdrawFromClass = async () => {
+        if (!withdrawChildFromClass) return;
+        try {
+            await withdrawFromClass(withdrawChildFromClass.id);
+            await loadData();
+            toast.success(`${withdrawChildFromClass.name} has been withdrawn from class.`);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to withdraw child');
         }
-
-        const approval = {
-            id: generateId(),
-            childId: selectedChild.id,
-            classId: classData.id,
-            requestedAt: new Date().toISOString(),
-        };
-
-        storage.addPendingApproval(approval);
-        storage.updateChild(selectedChild.id, {classId: classData.id, approved: false});
-
-        loadData();
-        setClassCode('');
-        setSelectedChild(null);
-        setIsJoinDialogOpen(false);
-        toast.success('Join request sent! Waiting for treasurer approval.');
     };
 
-    const handleWithdrawFromClass = () => {
-        if(!withdrawChildFromClass) return;
-        storage.updateChild(withdrawChildFromClass.id, {classId: undefined, approved: false});
-        loadData();
-        toast.success(`${withdrawChildFromClass.name} has been withdrawn from class.`);
+    const handleCancelFromClass = async () => {
+        if (!childToCancel) return;
+        try {
+            await cancelJoin(childToCancel.id);
+            await loadData();
+            toast.success(`${childToCancel.name} request join to class has been canceled.`);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to cancel join request');
+        }
     };
-
-    const handleCancelFromClass = () => {
-        if(!childToCancel) return;
-        storage.updateChild(childToCancel.id, {classId: undefined});
-
-        const approvals = storage.getPendingApprovals()
-        storage.removePendingApproval(approvals.find(f=> f.childId == childToCancel.id).id)
-
-        loadData();
-        toast.success(`${childToCancel.name} request join to class has been canceled.`);
-    };
-
 
     const getClassName = (classId?: string) => {
         if (!classId) return null;
@@ -411,7 +421,39 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                     </Button>
                                 ) : child.approved ? (
                                     <div>
-                                        <Badge variant="default" className="w-full justify-center cursor-pointer" onClick={() => generateChildPDF(child)}>
+                                        <Badge variant="default" className="w-full justify-center cursor-pointer" onClick={async () => {
+                                            try {
+                                                const parent = currentParent;
+
+                                                const classData = classes.find(c => c.id === child.classId) || null;
+
+                                                if (!classData) {
+                                                    toast.error("This child is not assigned to any class.");
+                                                    return;
+                                                }
+
+                                                const collections = await getCollectionsByClassIds([classData.id]);
+
+                                                let payments: Payment[] = [];
+
+                                                for (const col of collections) {
+                                                    const colPayments = await getPaymentsForCollection(col.id);
+                                                    payments.push(...colPayments.filter(p => p.childId === child.id));
+                                                }
+
+                                                generateChildPDF(
+                                                    child,
+                                                    parent,
+                                                    classData,
+                                                    collections,
+                                                    payments
+                                                );
+
+                                            } catch (err: any) {
+                                                toast.error(err.message || "Failed to generate report");
+                                            }
+                                        }}
+                                        >
                                             <ScrollText className="w-5 h-5"/> Generate Report
                                         </Badge>
                                         <Badge variant="destructive" className="w-full justify-center cursor-pointer"
@@ -443,7 +485,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                     <>
                         Are you sure you want to withdraw{" "}
                         <b>{withdrawChildFromClass?.name}</b> from class{" "}
-                        <b>{storage.getClassNameById(withdrawChildFromClass?.classId)}</b>?
+                        <b>{getClassName(withdrawChildFromClass?.classId)}</b>?
                     </>
                 }
                 cancelText="Cancel"

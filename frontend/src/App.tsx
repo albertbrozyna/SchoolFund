@@ -1,45 +1,61 @@
-import { useEffect, useState } from 'react';
-import { Toaster } from './components/ui/sonner';
-import { AuthPage } from './components/AuthPage';
-import { Dashboard } from './components/Dashboard';
-import { Parent } from './types';
-import { storage } from './lib/storage';
-import {AdminPanel} from "./components/AdminPanel.js";
+import { useEffect, useState } from "react";
+import { Toaster } from "./components/ui/sonner";
+import { AuthPage } from "./components/AuthPage";
+import { Dashboard } from "./components/Dashboard";
+import { Parent } from "./api/types";
+import { apiFetch, setAccessToken } from "./api/client";
 
 export default function App() {
     const [currentParent, setCurrentParent] = useState<Parent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
+
     useEffect(() => {
-        // Check if user is already logged in
-        const parent = storage.getCurrentParent();
-        if (parent) {
-            setCurrentParent(parent);
+        const token = localStorage.getItem("accessToken");
+
+        if (!token) {
+            setIsLoading(false);
+            return;
         }
-        setIsLoading(false);
+
+        setAccessToken(token);
+
+        (async () => {
+            try {
+                const parent = await apiFetch<Parent>("/auth/me");
+                setCurrentParent(parent);
+            } catch {
+                setAccessToken(null);
+                localStorage.removeItem("accessToken");
+            } finally {
+                setIsLoading(false);
+            }
+        })();
     }, []);
 
-    const handleLogin = (parent: Parent) => {
+    const handleLogin = (parent: Parent, token: string) => {
         setCurrentParent(parent);
+        setAccessToken(token);
+        localStorage.setItem("accessToken", token);
     };
 
     const handleLogout = () => {
         setCurrentParent(null);
+        setAccessToken(null);
+        localStorage.removeItem("accessToken");
     };
 
     if (isLoading) {
         return (
             <div className="size-full flex items-center justify-center">
-                <div className="animate-pulse">Loading...</div>
+                <div className="animate-pulse text-lg font-medium">Loading...</div>
             </div>
         );
     }
 
     return (
         <>
-            {currentParent?.isAdmin ? (
-                <Dashboard currentParent={currentParent} onLogout={handleLogout}/>
-            ) : currentParent? (
+            {currentParent ? (
                 <Dashboard currentParent={currentParent} onLogout={handleLogout} />
             ) : (
                 <AuthPage onLogin={handleLogin} />

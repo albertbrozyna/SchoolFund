@@ -1,27 +1,25 @@
-import React, {useState, useEffect} from 'react';
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
-import {Collection, Parent, Class, Child, Payment} from '../types';
-import {storage} from '../lib/storage';
-import {toast} from 'sonner';
-import {Button} from "./ui/button.js";
-import {Check, Copy} from "lucide-react";
+import React, { useState } from 'react';
+import { Parent } from '../api/types';
+import { toast } from 'sonner';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Button } from './ui/button';
+import { Check, Copy } from 'lucide-react';
 
-interface CollectionsPanelProps {
+interface DepositPanelProps {
     currentParent: Parent;
 }
 
-export function DepositPanel({currentParent}: CollectionsPanelProps) {
-
+export function DepositPanel({ currentParent }: DepositPanelProps) {
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
     const [amount, setAmount] = useState("");
 
-    const depositIBAN = "PL73 2684 2569 3193 9584 0418 0182"
-    const DECIMAL_SEPARATOR = '.';
+    const depositIBAN = "PL73 2684 2569 3193 9584 0418 0182";
+    const DECIMAL_SEPARATOR = ".";
 
-    const handleAmountChange = (e) => {
+    const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         let input = e.target.value;
 
-        input = input.replace(/[^0-9.]/g, '');
+        input = input.replace(/[^0-9.]/g, "");
 
         const separatorIndex = input.indexOf(DECIMAL_SEPARATOR);
 
@@ -29,7 +27,6 @@ export function DepositPanel({currentParent}: CollectionsPanelProps) {
             let integerPart = input.replace(/^0+([1-9])/, '$1');
             if (integerPart === '') integerPart = '0';
             setAmount(integerPart);
-
         } else {
             let integerPart = input.substring(0, separatorIndex);
             let decimalPart = input.substring(separatorIndex + 1);
@@ -41,19 +38,30 @@ export function DepositPanel({currentParent}: CollectionsPanelProps) {
         }
     };
 
-
     const copyClassCode = (code: string) => {
         navigator.clipboard.writeText(code);
         setCopiedCode(code);
-        toast.success('Class code copied!');
+        toast.success('IBAN copied!');
         setTimeout(() => setCopiedCode(null), 2000);
     };
 
-    useEffect(() => {
-        loadData();
-    }, [currentParent]);
+    const handleDeposit = async () => {
+        if (!amount || Number(amount) <= 0) {
+            toast.error("Please enter a valid amount.");
+            return;
+        }
 
-    const loadData = () => {
+        // -------------------------------
+        // TODO: DODAMY TO PO STRONIE BACKENDU:
+        //
+        // await api.deposits.createDeposit({
+        //     parentId: currentParent.id,
+        //     amount: Number(amount)
+        // });
+        // -------------------------------
+
+        toast.success(`Deposit request for $${amount} created successfully!`);
+        setAmount("");
     };
 
     return (
@@ -61,15 +69,17 @@ export function DepositPanel({currentParent}: CollectionsPanelProps) {
             <div className="flex items-center justify-between">
                 <div>
                     <h2>Deposit money</h2>
-                    <p className="text-muted-foreground">Deposit money to bank account number to pay for
-                        collections.</p>
+                    <p className="text-muted-foreground">
+                        Deposit money to bank account number to pay for collections.
+                    </p>
                 </div>
-
             </div>
+
             <Card className="pb-6">
                 <CardHeader className="gap-3">
                     <CardTitle className="flex flex-col">
                         Bank Account Number
+
                         <div className="flex gap-3 mt-3 items-center">
                             <code className="bg-muted pl-3 pr-10 py-2 rounded">
                                 {depositIBAN}
@@ -80,25 +90,27 @@ export function DepositPanel({currentParent}: CollectionsPanelProps) {
                                 onClick={() => copyClassCode(depositIBAN)}
                             >
                                 {copiedCode === depositIBAN ? (
-                                    <Check className="w-4 h-4"/>
+                                    <Check className="w-4 h-4" />
                                 ) : (
-                                    <Copy className="w-4 h-4"/>
+                                    <Copy className="w-4 h-4" />
                                 )}
                             </Button>
                         </div>
                     </CardTitle>
+
                     <CardDescription>
                         Transfer money to provided bank account number to top up your balance.
                     </CardDescription>
                 </CardHeader>
+
                 <CardContent className="flex flex-col gap-3">
-                    <CardTitle className="flex flex-col">
-                        Fast Transfer
-                    </CardTitle>
+                    <CardTitle>Fast Transfer</CardTitle>
+
                     <CardContent className="flex gap-4 items-center pl-0">
                         <div className="flex items-center w-1/6 bg-muted max-w-sm rounded overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/50 transition duration-150">
-                            <span
-                                className="text-gray-400 text-lg font-bold px-3 py-2 bg-gray-200/50 select-none">$</span>
+                            <span className="text-gray-400 text-lg font-bold px-3 py-2 bg-gray-200/50 select-none">
+                                $
+                            </span>
 
                             <input
                                 id="deposit-amount"
@@ -111,16 +123,17 @@ export function DepositPanel({currentParent}: CollectionsPanelProps) {
                                 inputMode="decimal"
                             />
                         </div>
-                        <Button size="lg" padding="lg">
+
+                        <Button size="lg" onClick={handleDeposit}>
                             Deposit
                         </Button>
                     </CardContent>
+
                     <CardDescription>
-                        Enter the amount you want to top up your balance with
+                        Enter the amount you want to top up your balance with.
                     </CardDescription>
                 </CardContent>
             </Card>
         </div>
-    )
-        ;
+    );
 }

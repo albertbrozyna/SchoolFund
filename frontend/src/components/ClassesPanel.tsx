@@ -6,8 +6,18 @@ import {Label} from './ui/label';
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from './ui/dialog';
 import {Badge} from './ui/badge';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from './ui/tabs';
-import {Class, Parent, Child, PendingApproval} from '../types';
-import {storage, generateId, generateClassCode} from '../lib/storage';
+import type { ClassRoom as Class, Parent, Child, PendingApproval } from '../api/types';
+import {
+    getClasses,
+    createClassRoom,
+    deleteClassRoom,
+    getStudentsForClass,
+    getPendingApprovalsForTreasurer,
+    approveChildRequest,
+    rejectChildRequest,
+    kickFromClass,
+    getAllParents
+} from '../api';
 import {toast} from 'sonner';
 import {
     Plus,
@@ -43,6 +53,7 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
     const [className, setClassName] = useState('');
     const [classToDelete, setClassToDelete] = useState<Class | null>(null);
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
+    const [parents, setParents] = useState<Parent[]>([]);
 
     const [selectedClassForMembers, setSelectedClassForMembers] = useState<Class | null>(null);
     const [childToKick, setChildToKick] = useState<Child | null>(null);
@@ -51,29 +62,29 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         loadData();
     }, [currentParent]);
 
-    const loadData = () => {
-        const allClasses = storage.getClasses();
-        const allChildren = storage.getChildren();
-        const allApprovals = storage.getPendingApprovals();
+    const loadData = async () => {
+        try {
+            const myClassesRes = await getClasses({ treasurerId: currentParent.id });
 
-        setClasses(allClasses);
+            setClasses(myClassesRes as any);
+            setMyClasses(myClassesRes as any);
 
-        const treasurerClasses = allClasses.filter(c => c.treasurerId === currentParent.id);
-        setMyClasses(treasurerClasses);
+            const [childrenArrays, approvalsRes, parentsRes] = await Promise.all([
+                Promise.all(myClassesRes.map(c => getStudentsForClass(c.id))),
+                getPendingApprovalsForTreasurer(currentParent.id),
+                getAllParents(),
+            ]);
 
-        const myClassIds = treasurerClasses.map(c => c.id);
-        const childrenInMyClasses = allChildren.filter(c =>
-            c.classId && myClassIds.includes(c.classId)
-        );
-        setChildren(childrenInMyClasses);
+            setChildren(childrenArrays.flat());
+            setPendingApprovals(approvalsRes);
+            setParents(parentsRes);
 
-        const myPendingApprovals = allApprovals.filter(a =>
-            myClassIds.includes(a.classId)
-        );
-        setPendingApprovals(myPendingApprovals);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to load classes data');
+        }
     };
 
-    const handleCreateClass = (e: React.FormEvent) => {
+    const handleCreateClass = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!className.trim()) {
@@ -81,67 +92,57 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
             return;
         }
 
-        const newClass: Class = {
-            id: generateId(),
-            name: className,
-            code: generateClassCode(),
-            treasurerId: currentParent.id,
-            createdAt: new Date().toISOString(),
-        };
-
-        storage.addClass(newClass);
-        loadData();
-        setClassName('');
-        setIsCreateDialogOpen(false);
-        toast.success('Class created successfully! You are now the treasurer.');
+        try {
+            await createClassRoom(className, currentParent.id);
+            await loadData();
+            setClassName('');
+            setIsCreateDialogOpen(false);
+            toast.success('Class created successfully! You are now the treasurer.');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to create class');
+        }
     };
 
-    const handleDeleteClass = () => {
+    const handleDeleteClass = async () => {
         if (!classToDelete) return;
 
-        storage.deleteClass(classToDelete.id);
-        loadData();
-        setClassToDelete(null);
-        toast.success('Class successfully deleted!');
-    }
-
-
-    const handleApproval = (approval: PendingApproval, approve: boolean) => {
-        if (approve) {
-            storage.updateChild(approval.childId, {approved: true});
-            toast.success('Child approved!');
-        } else {
-            storage.updateChild(approval.childId, {classId: undefined, approved: undefined});
-            toast.success('Request rejected');
+        try {
+            await deleteClassRoom(classToDelete.id);
+            await loadData();
+            setClassToDelete(null);
+            toast.success('Class successfully deleted!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete class');
         }
-
-        storage.removePendingApproval(approval.id);
-        loadData();
     };
 
-    const handleKickChild = () => {
+    const handleApproval = async (approval: PendingApproval, approve: boolean) => {
+        try {
+            if (approve) {
+                await approveChildRequest(approval.id);
+                toast.success('Child approved!');
+            } else {
+                await rejectChildRequest(approval.id);
+                toast.success('Request rejected');
+            }
+            await loadData();
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to update approval');
+        }
+    };
+
+    const handleKickChild = async () => {
         if (!childToKick) return;
 
-        storage.updateChild(childToKick.id, {
-            classId: undefined,
-            approved: undefined
-        });
-
-        const approval = storage.getPendingApprovals().find(a => a.childId === childToKick.id);
-        if (approval) {
-            storage.removePendingApproval(approval.id);
+        try {
+            await kickFromClass(childToKick.id);
+            await loadData();
+            setChildToKick(null);
+            toast.success(`${childToKick.name} has been removed from the class.`);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to remove child');
         }
-
-        loadData();
-        setChildToKick(null);
-        if (selectedClassForMembers) {
-            const updatedChildren = storage.getChildren().filter(c => c.classId === selectedClassForMembers.id && c.approved);
-            setSelectedClassForMembers(prev => prev ? {...prev, children: updatedChildren as any} : null);
-        }
-
-        toast.success(`${childToKick.name} has been removed from the class.`);
-    }
-
+    };
 
     const copyClassCode = (code: string) => {
         navigator.clipboard.writeText(code);
@@ -150,22 +151,21 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         setTimeout(() => setCopiedCode(null), 2000);
     };
 
-    const getChildName = (childId: string) => {
-        const allChildren = storage.getChildren();
-        return allChildren.find(c => c.id === childId)?.name || 'Unknown';
+    const getChildName = (childId: string): string => {
+        const child = children.find((c: Child) => c.id === childId);
+        return child?.name || "Unknown";
     };
 
-    const getChildParentName = (childId: string) => {
-        const allChildren = storage.getChildren();
-        const child = allChildren.find(c => c.id === childId);
-        if (!child) return 'Unknown';
+    const getChildParentName = (childId: string): string => {
+        const child = children.find((c: Child) => c.id === childId);
+        if (!child) return "Unknown";
 
-        const allParents = storage.getParents();
-        return allParents.find(p => p.id === child.parentId)?.name || 'Unknown';
+        const parent = parents.find((p: Parent) => p.id === child.parentId);
+        return parent?.name || "Unknown";
     };
 
-    const getClassStudentCount = (classId: string) => {
-        return children.filter(c => c.classId === classId && c.approved).length;
+    const getClassStudentCount = (classId: string): number => {
+        return children.filter((c: Child) => c.classId === classId && c.approved).length;
     };
 
     return (
