@@ -1,57 +1,76 @@
 package org.app.springapp.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.service.ChildService;
-import org.app.springapp.service.ClassCollectionService;
-import org.app.springapp.service.UserService;
-import org.springframework.http.ResponseEntity;
+import org.app.springapp.entity.Collection;
+import org.app.springapp.entity.ClassRoom;
+import org.app.springapp.entity.Parent;
+import org.app.springapp.service.CollectionService;
+import org.app.springapp.service.ClassRoomService;
+import org.app.springapp.service.ParentService;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/admin")
+@RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class AdminController {
+    private final ParentService parentService;
+    private final ClassRoomService classRoomService;
+    private final CollectionService collectionService;
 
-    private final UserService userService;
-    private final ChildService childService;
-    private final ClassCollectionService collectionService;
+    // PARENTS
 
-
-    @PatchMapping("/users/{userId}/block")
-    public ResponseEntity<Void> blockUser(@PathVariable String userId) {
-        userService.blockUser(userId);
-        return ResponseEntity.ok().build();
+    @GetMapping("/parents")
+    public List<Parent> getParents() {
+        return parentService.getAll();
     }
 
-    @PatchMapping("/users/{userId}/unblock")
-    public ResponseEntity<Void> unblockUser(@PathVariable String userId) {
-        userService.unblockUser(userId);
-        return ResponseEntity.ok().build();
+    @PatchMapping("/parents/{id}/block")
+    public Parent blockParent(@PathVariable String id, @RequestParam boolean block) {
+        return parentService.blockParent(id, block);
     }
 
-
-    @PatchMapping("/children/{childId}/block")
-    public ResponseEntity<Void> blockChild(@PathVariable String childId) {
-        childService.setChildBlockStatus(childId, true);
-        return ResponseEntity.ok().build();
+    @DeleteMapping("/parents/{id}")
+    public void deleteParent(@PathVariable String id) {
+        parentService.delete(id);
     }
 
-    @PatchMapping("/children/{childId}/unblock")
-    public ResponseEntity<Void> unblockChild(@PathVariable String childId) {
-        childService.setChildBlockStatus(childId, false);
-        return ResponseEntity.ok().build();
+    // CLASSES
+
+    @GetMapping("/classes")
+    public List<ClassRoom> getClasses() {
+        return classRoomService.getAll();
     }
 
-
-    @PatchMapping("/collections/{collectionId}/block")
-    public ResponseEntity<Void> blockCollection(@PathVariable String collectionId) {
-        collectionService.setCollectionBlockStatus(collectionId, true);
-        return ResponseEntity.ok().build();
+    @PatchMapping("/classes/{id}/block")
+    public ClassRoom blockClass(@PathVariable String id, @RequestParam boolean block) {
+        ClassRoom c = classRoomService.getAll().stream()
+            .filter(cl -> cl.getId().equals(id))
+            .findFirst()
+            .orElseThrow();
+        c.setIsBlocked(block);
+        return classRoomService.save(c);
     }
 
-    @PatchMapping("/collections/{collectionId}/unblock")
-    public ResponseEntity<Void> unblockCollection(@PathVariable String collectionId) {
-        collectionService.setCollectionBlockStatus(collectionId, false);
-        return ResponseEntity.ok().build();
+    @DeleteMapping("/classes/{id}")
+    public void deleteClass(@PathVariable String id) {
+        classRoomService.delete(id);
+    }
+
+    // COLLECTIONS
+
+    @GetMapping("/collections")
+    public List<Collection> getCollections() {
+        return collectionService.getAll();
+    }
+
+    @PatchMapping("/collections/{id}/block")
+    public Collection blockCollection(@PathVariable String id, @RequestParam boolean block) {
+        return collectionService.block(id, block);
+    }
+
+    @DeleteMapping("/collections/{id}")
+    public void deleteCollection(@PathVariable String id) {
+        collectionService.delete(id);
     }
 }

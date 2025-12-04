@@ -1,141 +1,184 @@
 package org.app.springapp.config;
 
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.common.enums.UserRole;
-import org.app.springapp.dto.CreateSchoolClassRequest;
-import org.app.springapp.dto.child.CreateChildRequest;
-import org.app.springapp.dto.collections.CreateCollectionRequest;
-import org.app.springapp.model.*;
+import org.app.springapp.common.enums.TransactionType;
+import org.app.springapp.entity.*;
 import org.app.springapp.service.*;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Collections;
+import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
-    private final UserService userService;
-    private final SchoolClassService schoolClassService;
+    private final ParentService parentService;
     private final ChildService childService;
-    private final ClassCollectionService collectionService;
-    private final BankAccountService bankAccountService;
-    private final PasswordEncoder passwordEncoder;
+    private final ClassRoomService classRoomService;
+    private final CollectionService collectionService;
+    private final PaymentService paymentService;
+    private final TransactionService transactionService;
+    private final MessageService messageService;
 
     @Override
-    public void run(String... args) throws Exception {
-
-        if (userService.countRecords() == 0) {
-            System.out.println("Starting data initialization...");
-
-            // 1. Create Users
-            User treasurer = createUser("Jan", "Skarbnik", "skarbnik@test.com", UserRole.PARENT);
-            User parent1 = createUser("Anna", "Rodzic", "rodzic1@test.com", UserRole.PARENT);
-            User parent2 = createUser("Marek", "Ojciec", "rodzic2@test.com", UserRole.PARENT);
-
-            System.out.println("Users created: Treasurer, Parent1, Parent2");
-
-            // 2. Personal Finance (Top-up accounts)
-            bankAccountService.depositToAccount(parent1.getId(), BigDecimal.valueOf(1000));
-            bankAccountService.depositToAccount(parent2.getId(), BigDecimal.valueOf(500));
-            bankAccountService.depositToAccount(treasurer.getId(), BigDecimal.valueOf(2000));
-
-            System.out.println("Virtual wallets topped up.");
-
-            // 3. Create Class
-            CreateSchoolClassRequest classRequest = new CreateSchoolClassRequest("Class 1A - Lions");
-            SchoolClass schoolClass = schoolClassService.createClass(treasurer.getId(), classRequest);
-            String classCode = schoolClass.getClassCode();
-
-            System.out.println("Class created: " + schoolClass.getName() + " (Code: " + classCode + ")");
-
-            // 4. Create Children and Join Class
-
-            // Child 1 (Parent 1)
-            CreateChildRequest childReq1 = new CreateChildRequest("John", "Doe", LocalDate.of(2015, 5, 1));
-            var childResponse1 = childService.createChild(parent1.getId(), childReq1, null);
-            String child1Id = childResponse1.childId();
-
-            // Child 2 (Parent 2)
-            CreateChildRequest childReq2 = new CreateChildRequest("Mary", "Smith", LocalDate.of(2016, 2, 20));
-            var childResponse2 = childService.createChild(parent2.getId(), childReq2, null);
-            String child2Id = childResponse2.childId();
-
-            System.out.println("Children created.");
-
-            // Request to join class
-            childService.requestJoinChildToClass(child1Id, classCode);
-            childService.requestJoinChildToClass(child2Id, classCode);
-
-            // Treasurer accepts requests
-            schoolClassService.acceptRequestToJoinSchoolClass(treasurer.getId(), child1Id, schoolClass.getClassId());
-            schoolClassService.acceptRequestToJoinSchoolClass(treasurer.getId(), child2Id, schoolClass.getClassId());
-
-            System.out.println("Children accepted into class by Treasurer.");
-
-            // 5. Create Collection
-            CreateCollectionRequest collectionReq = new CreateCollectionRequest(
-                    "Cinema Trip",
-                    "Tickets and popcorn",
-                    schoolClass.getClassId(),
-                    BigDecimal.valueOf(50),
-                    LocalDate.now().plusMonths(1)
-            );
-
-            ClassCollection collection = collectionService.createCollection(treasurer.getId(), collectionReq, null);
-            String collectionId = collection.getId();
-
-            System.out.println("Collection created: " + collection.getName() + " (Target: " + collection.getTargetAmount() + " PLN)");
-
-            // 6. Payments and Transactions
-
-            // Parent 1 pays for Child 1
-            collectionService.payForChild(parent1.getId(), collectionId, child1Id, BigDecimal.valueOf(50));
-            System.out.println("Parent 1 paid for child (50 PLN)");
-
-            // Treasurer deposits general funds (e.g., from a bake sale)
-            collectionService.depositByTreasurer(treasurer.getId(), collectionId, BigDecimal.valueOf(200));
-            System.out.println("Treasurer deposited general funds (200 PLN)");
-
-            // Treasurer withdraws funds
-            collectionService.withdrawByTreasurer(treasurer.getId(), collectionId, BigDecimal.valueOf(100));
-            System.out.println("Treasurer withdrew funds (100 PLN)");
-
-            // 7. Verify State
-            ClassCollection updatedCollection = collectionService.getCollectionById(collectionId);
-            System.out.println("Current collected amount: " + updatedCollection.getCurrentAmount() + " PLN");
-            System.out.println("Number of child transactions: " + updatedCollection.getPayments().size());
-            System.out.println("Number of operational transactions: " + updatedCollection.getOperationalTransactionsIds().size());
-
-            // 8. Generate PDF Report (Test)
-            try {
-                byte[] pdfReport = collectionService.generatePdfReport(collectionId);
-                System.out.println("PDF Report generated successfully (Size: " + pdfReport.length + " bytes)");
-            } catch (Exception e) {
-                System.err.println("Error generating PDF: " + e.getMessage());
-            }
-
-            System.out.println("Data initialization completed.");
+    public void run(String... args) {
+        if (!parentService.getAll().isEmpty()) {
+            return;
         }
-    }
 
-    private User createUser(String firstName, String lastName, String email, UserRole role) {
-        User user = User.builder()
-                .firstName(firstName)
-                .lastName(lastName)
-                .email(email)
-                .password(passwordEncoder.encode("password"))
-                .role(role)
-                .dateOfBirth(LocalDate.of(1990, 1, 1))
-                .blocked(false)
-                .childrenIds(Collections.emptyList())
-                .classes(Collections.emptyList())
-                .chats(Collections.emptyList())
-                .build();
-        return userService.saveUser(user);
+        System.out.println("Initializing demo data...");
+
+        // ============================
+        // 1. PARENTS
+        // ============================
+
+        Parent parent1 = new Parent(
+            "p1",
+            "password123",
+            "Anna Kowalska",
+            "anna@test.com",
+            500.0,
+            false,
+            false,
+            LocalDateTime.now(),
+            LocalDate.of(1985, 3, 15),
+            "500600700"
+        );
+        parentService.save(parent1);
+
+        Parent parent2 = new Parent(
+            "p2",
+            "alamakota12",
+            "Marek Nowak",
+            "marek@test.com",
+            300.0,
+            false,
+            false,
+            LocalDateTime.now(),
+            LocalDate.of(1980, 6, 21),
+            "601700800"
+        );
+        parentService.save(parent2);
+
+        System.out.println("Parents created");
+
+        // ============================
+        // 2. CLASS
+        // ============================
+
+        ClassRoom classRoom = new ClassRoom(
+            "c1",
+            "1A",
+            "ABC123",
+            "p1",
+            false,
+            LocalDateTime.now()
+        );
+
+        classRoomService.save(classRoom);
+        System.out.println("Class created");
+
+        // ============================
+        // 3. CHILDREN
+        // ============================
+
+        Child child1 = new Child(
+            "ch1",
+            "p1",
+            "Kacper Kowalski",
+            "",
+            LocalDate.of(2015, 5, 1),
+            "c1",
+            true,
+            LocalDateTime.now()
+        );
+        childService.create(child1);
+
+        Child child2 = new Child(
+            "ch2",
+            "p2",
+            "Zuzia Nowak",
+            "",
+            LocalDate.of(2016, 8, 12),
+            "c1",
+            true,
+            LocalDateTime.now()
+        );
+        childService.create(child2);
+
+        System.out.println("Children created");
+
+        // ============================
+        // 4. COLLECTION
+        // ============================
+
+        Collection collection = new Collection(
+            "col1",
+            "c1",
+            "Wycieczka do kina",
+            "Bilety + popcorn",
+            50,
+            "PL1234567890000000000000",
+            null,
+            LocalDate.now().plusMonths(1),
+            LocalDateTime.now(),
+            true,
+            false
+        );
+
+        collectionService.create(collection);
+        System.out.println("Collection created");
+
+        // ============================
+        // 5. PAYMENT
+        // ============================
+
+        Payment payment = new Payment(
+            "pay1",
+            "col1",
+            "ch1",
+            "Opłata za Kacpra",
+            "p1",
+            50,
+            LocalDateTime.now()
+        );
+
+        paymentService.addPayment(payment);
+        System.out.println("Payment recorded");
+
+        // ============================
+        // 6. TRANSACTION
+        // ============================
+
+        Transaction transaction = new Transaction(
+            "t1",
+            "p1",
+            TransactionType.payment,
+            50,
+            "Płatność za kolekcję",
+            "col1",
+            LocalDateTime.now()
+        );
+
+        transactionService.save(transaction);
+        System.out.println("Transaction created");
+
+        // ============================
+        // 7. MESSAGE
+        // ============================
+
+        Message msg = new Message(
+            "m1",
+            "p1",
+            "p2",
+            "Cześć! Pamiętaj o jutrzejszym zebraniu.",
+            LocalDateTime.now(),
+            false
+        );
+
+        messageService.send(msg);
+        System.out.println("Message added");
+        System.out.println("Demo data initialization completed.");
     }
 }

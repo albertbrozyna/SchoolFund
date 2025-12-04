@@ -1,11 +1,10 @@
 package org.app.springapp.repository;
 
-import org.app.springapp.model.Child;
-import org.springframework.data.mongodb.repository.MongoRepository;
-
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.app.springapp.entity.*;
 import java.util.List;
 
-public interface ChildRepository  extends MongoRepository<Child, String> {
-    List<Child> findAllByParentId(String parentId);
-    List<Child> findAllByClassId(String classId);
+public interface ChildRepository extends JpaRepository<Child, String> {
+    List<Child> findByParentId(String parentId);
+    List<Child> findByClassIdAndApprovedIsTrue(String classId);
 }
