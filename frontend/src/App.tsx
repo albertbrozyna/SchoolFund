@@ -4,11 +4,11 @@ import { AuthPage } from "./components/AuthPage";
 import { Dashboard } from "./components/Dashboard";
 import { Parent } from "./api/types";
 import { apiFetch, setAccessToken } from "./api/client";
+import {useUser} from "./context/UserContext";
 
 export default function App() {
-    const [currentParent, setCurrentParent] = useState<Parent | null>(null);
+    const { parent: currentParent, setParent: setCurrentParent } = useUser();
     const [isLoading, setIsLoading] = useState(true);
-
 
     useEffect(() => {
         const token = localStorage.getItem("accessToken");

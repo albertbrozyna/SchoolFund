@@ -2,6 +2,7 @@ package org.app.springapp.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.auth.AuthResponse;
+import org.app.springapp.dto.auth.ChangePasswordRequest;
 import org.app.springapp.dto.auth.LoginRequest;
 import org.app.springapp.dto.auth.RegisterRequest;
 import org.app.springapp.entity.Parent;
@@ -78,4 +79,22 @@ public class AuthServiceImpl implements AuthService {
             );
         }
     }
+
+    @Override
+    public void changePassword(String email, ChangePasswordRequest request) {
+        Parent parent = parentRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("User not found"));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), parent.getPassword())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+
+        if (request.getNewPassword().length() < 6) {
+            throw new BadRequestException("New password must be at least 6 characters");
+        }
+
+        parent.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        parentRepository.save(parent);
+    }
+
 }

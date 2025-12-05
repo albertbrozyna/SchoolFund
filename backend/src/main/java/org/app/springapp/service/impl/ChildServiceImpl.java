@@ -16,6 +16,7 @@ public class ChildServiceImpl implements ChildService {
     private final ChildRepository childRepo;
     private final ClassRoomRepository classRepo;
     private final PendingApprovalRepository approvalRepo;
+    private final FileStorageService fileStorageService;
 
     @Override
     public List<Child> getByParent(String parentId) {
@@ -29,9 +30,15 @@ public class ChildServiceImpl implements ChildService {
 
     @Override
     public Child create(Child child) {
+        if (child.getAvatar() != null && child.getAvatar().startsWith("data:image")) {
+            String url = fileStorageService.saveBase64Image(child.getAvatar());
+            child.setAvatar(url);
+        }
+
         if (child.getId() == null) {
             child.setId(UUID.randomUUID().toString());
         }
+
         child.setCreatedAt(LocalDateTime.now());
         return childRepo.save(child);
     }
@@ -39,10 +46,24 @@ public class ChildServiceImpl implements ChildService {
     @Override
     public Child update(String id, Child patch) {
         Child existing = childRepo.findById(id)
-            .orElseThrow(() -> new NotFoundException("Child not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Child not found: " + id));
 
         if (patch.getName() != null) existing.setName(patch.getName());
-        if (patch.getAvatar() != null) existing.setAvatar(patch.getAvatar());
+
+        if (patch.getAvatar() != null) {
+            if (patch.getAvatar().startsWith("data:image")) {
+                if (existing.getAvatar() != null && existing.getAvatar().startsWith("/uploads/avatars/")) {
+                    fileStorageService.deleteFile(existing.getAvatar());
+                }
+
+                String newUrl = fileStorageService.saveBase64Image(patch.getAvatar());
+                existing.setAvatar(newUrl);
+
+            } else {
+                existing.setAvatar(patch.getAvatar());
+            }
+        }
+
         if (patch.getDateOfBirth() != null) existing.setDateOfBirth(patch.getDateOfBirth());
         if (patch.getClassId() != null) existing.setClassId(patch.getClassId());
         if (patch.getApproved() != null) existing.setApproved(patch.getApproved());
@@ -52,6 +73,11 @@ public class ChildServiceImpl implements ChildService {
 
     @Override
     public void delete(String id) {
+        Child child = childRepo.findById(id).orElse(null);
+        if (child != null && child.getAvatar() != null && child.getAvatar().startsWith("/uploads/avatars/")) {
+            fileStorageService.deleteFile(child.getAvatar());
+        }
+
         childRepo.deleteById(id);
         approvalRepo.deleteByChildId(id);
     }

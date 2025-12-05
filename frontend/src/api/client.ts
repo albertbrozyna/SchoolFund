@@ -38,6 +38,16 @@ export async function apiFetch<T = any>(
         throw new Error(message || `HTTP ${res.status}`);
     }
 
-    if (res.status === 204) return null as T;
+    const contentType = res.headers.get("Content-Type") ?? "";
+
+    if (res.status === 204 || contentType === "" || res.headers.get("Content-Length") === "0") {
+        return null as T;
+    }
+
+    if (!contentType.includes("application/json")) {
+        return null as T;
+    }
+
     return (await res.json()) as T;
 }
+
