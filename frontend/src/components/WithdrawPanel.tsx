@@ -6,7 +6,6 @@ import {
     CardHeader,
     CardTitle
 } from "./ui/card";
-import { withdrawBalance } from '../api';
 import { Parent } from "../api/types";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
@@ -19,7 +18,7 @@ interface WithdrawPanelProps {
     onBalanceUpdate: (updatedParent: Parent) => void;
 }
 
-export function WithdrawPanel({ currentParent }: WithdrawPanelProps) {
+export function WithdrawPanel({ currentParent, onBalanceUpdate }: WithdrawPanelProps) {
     const [iban, setIban] = useState("");
     const [amount, setAmount] = useState("");
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -89,10 +88,11 @@ export function WithdrawPanel({ currentParent }: WithdrawPanelProps) {
                 iban
             );
 
+            onBalanceUpdate(updatedParent);
+
             toast.success(`Withdrawal of $${numericAmount} submitted!`);
             setAmount("");
             setIban("");
-
         } catch (err: any) {
             toast.error(err.message || "Failed to withdraw.");
         }

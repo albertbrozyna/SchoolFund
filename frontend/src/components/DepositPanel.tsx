@@ -8,9 +8,10 @@ import { parents } from "../api/client";
 
 interface DepositPanelProps {
     currentParent: Parent;
+    onBalanceUpdate: (updatedParent: Parent) => void;
 }
 
-export function DepositPanel({ currentParent }: DepositPanelProps) {
+export function DepositPanel({ currentParent, onBalanceUpdate }: DepositPanelProps) {
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
     const [amount, setAmount] = useState("");
 
@@ -53,17 +54,16 @@ export function DepositPanel({ currentParent }: DepositPanelProps) {
         }
 
         try {
-            await parents.deposit(currentParent.id, Number(amount));
+            const updatedParent = await parents.deposit(currentParent.id, Number(amount));
+
+            onBalanceUpdate(updatedParent);
+
             toast.success(`Deposit request for $${amount} created successfully!`);
             setAmount("");
         } catch (e: any) {
-              console.error("Deposit error:", e);
-              toast.error(`Failed to deposit: ${e.message || e}`);
-          }
-
-
+            toast.error(`Failed to deposit: ${e.message || e}`);
+        }
     };
-
 
     return (
         <div className="space-y-4">
