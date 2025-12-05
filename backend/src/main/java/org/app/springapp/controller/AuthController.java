@@ -3,8 +3,10 @@ package org.app.springapp.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.dto.auth.*;
+import org.app.springapp.entity.Parent;
 import org.app.springapp.service.AuthService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -12,6 +14,11 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+
+    @GetMapping("/me")
+    public Parent getMe(Authentication auth) {
+        return authService.getMe(auth.getName());
+    }
 
     @PostMapping("/register")
     public AuthResponse register(@RequestBody RegisterRequest request) {

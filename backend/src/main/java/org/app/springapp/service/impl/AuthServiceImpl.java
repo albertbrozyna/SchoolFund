@@ -7,6 +7,7 @@ import org.app.springapp.dto.auth.RegisterRequest;
 import org.app.springapp.entity.Parent;
 import org.app.springapp.entity.TokenBlacklist;
 import org.app.springapp.exception.BadRequestException;
+import org.app.springapp.exception.NotFoundException;
 import org.app.springapp.repository.ParentRepository;
 import org.app.springapp.repository.TokenBlacklistRepository;
 import org.app.springapp.security.JwtTokenProvider;
@@ -61,6 +62,12 @@ public class AuthServiceImpl implements AuthService {
         String token = jwtTokenProvider.generateToken(parent.getEmail());
 
         return new AuthResponse(token, parent.getId(), Boolean.TRUE.equals(parent.getIsAdmin()));
+    }
+
+    @Override
+    public Parent getMe(String email) {
+        return parentRepository.findByEmail(email)
+            .orElseThrow(() -> new NotFoundException("Parent not found with email: " + email));
     }
 
     @Override

@@ -22,6 +22,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
     private final JwtTokenProvider jwtTokenProvider;
 
     @Lazy
@@ -60,16 +61,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            String role = parent.getIsAdmin() != null && parent.getIsAdmin()
-                ? "ROLE_ADMIN"
-                : "ROLE_PARENT";
+            String role = Boolean.TRUE.equals(parent.getIsAdmin())
+                    ? "ROLE_ADMIN"
+                    : "ROLE_PARENT";
 
             UsernamePasswordAuthenticationToken auth =
-                new UsernamePasswordAuthenticationToken(
-                        parent,
-                        null,
-                        List.of(new SimpleGrantedAuthority(role))
-                );
+                    new UsernamePasswordAuthenticationToken(
+                            email,
+                            null,
+                            List.of(new SimpleGrantedAuthority(role))
+                    );
 
             auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(auth);
@@ -78,3 +79,4 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 }
+

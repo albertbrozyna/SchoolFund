@@ -31,7 +31,7 @@ export async function login(req: LoginRequest): Promise<{ parent: Parent; token:
         body: JSON.stringify(req),
     });
     setAccessToken(auth.token);
-    const parent = await apiFetch<Parent>(`/api/parent/${auth.parentId}`);
+    const parent = await apiFetch<Parent>('/auth/me');
     return { parent, token: auth.token };
 }
 
@@ -41,13 +41,12 @@ export async function register(req: RegisterRequest): Promise<{ parent: Parent; 
         body: JSON.stringify(req),
     });
     setAccessToken(auth.token);
-    const parent = await apiFetch<Parent>(`/api/parent/${auth.parentId}`);
+    const parent = await apiFetch<Parent>('/auth/me');
     return { parent, token: auth.token };
 }
 
 export async function logout() {
     await apiFetch('/auth/logout', { method: 'POST' });
-    setAccessToken(null);
 }
 
 // --- ADMIN ---

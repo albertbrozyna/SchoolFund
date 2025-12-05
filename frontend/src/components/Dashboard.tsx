@@ -23,6 +23,7 @@ import {
     LucideSettings,
     MessageCircleMore,
 } from 'lucide-react';
+import {logout} from "../api";
 
 interface DashboardProps {
     currentParent: Parent;
@@ -33,7 +34,11 @@ export function Dashboard({ currentParent, onLogout }: DashboardProps) {
     const defaultTab = currentParent.isAdmin ? 'adminPanel' : 'children';
     const [activeTab, setActiveTab] = useState(defaultTab);
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            await logout();
+        } catch (err: any) {}
+
         onLogout();
     };
 
