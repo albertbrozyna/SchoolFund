@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Check, Copy } from 'lucide-react';
+import { parents } from "../api/client";
 
 interface DepositPanelProps {
     currentParent: Parent;
@@ -51,18 +52,18 @@ export function DepositPanel({ currentParent }: DepositPanelProps) {
             return;
         }
 
-        // -------------------------------
-        // TODO: DODAMY TO PO STRONIE BACKENDU:
-        //
-        // await api.deposits.createDeposit({
-        //     parentId: currentParent.id,
-        //     amount: Number(amount)
-        // });
-        // -------------------------------
+        try {
+            await parents.deposit(currentParent.id, Number(amount));
+            toast.success(`Deposit request for $${amount} created successfully!`);
+            setAmount("");
+        } catch (e: any) {
+              console.error("Deposit error:", e);
+              toast.error(`Failed to deposit: ${e.message || e}`);
+          }
 
-        toast.success(`Deposit request for $${amount} created successfully!`);
-        setAmount("");
+
     };
+
 
     return (
         <div className="space-y-4">

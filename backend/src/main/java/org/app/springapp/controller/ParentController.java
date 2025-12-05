@@ -1,9 +1,11 @@
 package org.app.springapp.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.app.springapp.dto.ParentUpdateRequest;
+import org.app.springapp.dto.DepositRequestDTO;
+import org.app.springapp.dto.WithdrawRequestDTO;
 import org.app.springapp.entity.Parent;
 import org.app.springapp.service.ParentService;
+import org.app.springapp.dto.ParentUpdateRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +19,20 @@ public class ParentController {
     @GetMapping("/{id}")
     public Parent getParentById(@PathVariable String id) {
         return parentService.getById(id);
+    }
+
+    @PostMapping("/{id}/deposit")
+    public Parent deposit(
+            @PathVariable String id,
+            @RequestBody DepositRequestDTO request
+    ) {
+        return parentService.deposit(id, request.getAmount());
+    }
+
+    @PostMapping("/{id}/withdraw")
+    public Parent withdraw(@PathVariable String id, @RequestBody WithdrawRequestDTO request) {
+        System.out.println("Withdraw request received: parentId=" + id + ", amount=" + request.getAmount() + ", IBAN=" + request.getIban());
+        return parentService.withdraw(id, request.getAmount());
     }
 
     @PutMapping("/me")

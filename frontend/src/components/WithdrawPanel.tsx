@@ -11,10 +11,12 @@ import { Parent } from "../api/types";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Check, Copy } from "lucide-react";
+import { parents } from "../api/client";
 
 
 interface WithdrawPanelProps {
     currentParent: Parent;
+    onBalanceUpdate: (updatedParent: Parent) => void;
 }
 
 export function WithdrawPanel({ currentParent }: WithdrawPanelProps) {
@@ -68,12 +70,12 @@ export function WithdrawPanel({ currentParent }: WithdrawPanelProps) {
     };
 
     const handleWithdraw = async () => {
+        const numericAmount = parseFloat(amount);
+
         if (!iban || iban.length < 20) {
             toast.error("Please enter a valid IBAN.");
             return;
         }
-
-        const numericAmount = parseFloat(amount);
 
         if (!numericAmount || numericAmount <= 0) {
             toast.error("Amount must be greater than 0.");
@@ -81,12 +83,18 @@ export function WithdrawPanel({ currentParent }: WithdrawPanelProps) {
         }
 
         try {
-            await withdrawBalance(currentParent.id, iban, numericAmount);
-            toast.success("Withdrawal request submitted!");
+            const updatedParent = await parents.withdraw(
+                currentParent.id,
+                numericAmount,
+                iban
+            );
+
+            toast.success(`Withdrawal of $${numericAmount} submitted!`);
             setAmount("");
             setIban("");
+
         } catch (err: any) {
-            toast.error(err.message || "Failed to process withdrawal.");
+            toast.error(err.message || "Failed to withdraw.");
         }
     };
 

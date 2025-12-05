@@ -49,6 +49,36 @@ public class ParentServiceImpl implements ParentService {
     }
 
     @Override
+    public Parent deposit(String parentId, double amount) {
+        Parent parent = repo.findById(parentId)
+                .orElseThrow(() -> new RuntimeException("Parent not found"));
+
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+
+        parent.setBalance(parent.getBalance() + amount);
+        return repo.save(parent);
+    }
+
+    @Override
+    public Parent withdraw(String parentId, double amount) {
+        Parent parent = repo.findById(parentId)
+                .orElseThrow(() -> new RuntimeException("Parent not found"));
+
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+
+        if (parent.getBalance() < amount) {
+            throw new RuntimeException("Insufficient balance");
+        }
+
+        parent.setBalance(parent.getBalance() - amount);
+        return repo.save(parent);
+    }
+
+
     public Parent updateProfile(String email, ParentUpdateRequest req) {
         Parent parent = repo.findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("Parent not found"));

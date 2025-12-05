@@ -11,5 +11,7 @@ public interface ParentService {
     Parent save(Parent parent);
     void delete(String id);
     Parent blockParent(String id, boolean block);
+    Parent deposit(String parentId, double amount);
+    Parent withdraw(String parentId, double amount);
     Parent updateProfile(String email, ParentUpdateRequest req);
 }
