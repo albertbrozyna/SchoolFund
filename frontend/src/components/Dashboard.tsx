@@ -33,6 +33,7 @@ interface DashboardProps {
 export function Dashboard({ currentParent, onLogout }: DashboardProps) {
     const defaultTab = currentParent.isAdmin ? 'adminPanel' : 'children';
     const [activeTab, setActiveTab] = useState(defaultTab);
+    const [parent, setParent] = useState<Parent>(currentParent);
 
     const handleLogout = async () => {
         try {
@@ -42,7 +43,8 @@ export function Dashboard({ currentParent, onLogout }: DashboardProps) {
         onLogout();
     };
 
-    const parentBalance = 0.0;
+    const parentBalance = parent.balance;
+
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
@@ -163,11 +165,17 @@ export function Dashboard({ currentParent, onLogout }: DashboardProps) {
                         </TabsContent>
 
                         <TabsContent value="deposit">
-                            <DepositPanel currentParent={currentParent} />
+                            <DepositPanel
+                                    currentParent={parent}
+                                    onBalanceUpdate={setParent}
+                                />
                         </TabsContent>
 
                         <TabsContent value="withdraw">
-                            <WithdrawPanel currentParent={currentParent} />
+                            <WithdrawPanel
+                                    currentParent={parent}
+                                    onBalanceUpdate={setParent}
+                                />
                         </TabsContent>
 
                         <TabsContent value="settings">

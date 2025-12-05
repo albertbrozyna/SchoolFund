@@ -41,3 +41,19 @@ export async function apiFetch<T = any>(
     if (res.status === 204) return null as T;
     return (await res.json()) as T;
 }
+
+export const parents = {
+    deposit: async (parentId: string, amount: number) => {
+        return await apiFetch(`/api/parent/${parentId}/deposit`, {
+            method: "POST",
+            body: JSON.stringify({ amount }),
+        });
+    },
+
+    withdraw: async (parentId: string, amount: number, iban?: string) => {
+        return apiFetch(`/api/parent/${parentId}/withdraw`, {
+            method: "POST",
+            body: JSON.stringify({ amount, iban }),
+        });
+    },
+};
