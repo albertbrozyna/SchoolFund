@@ -1,5 +1,6 @@
 package org.app.springapp.service;
 
+import org.app.springapp.dto.ParentUpdateRequest;
 import org.app.springapp.entity.*;
 import java.util.*;
 
@@ -10,4 +11,5 @@ public interface ParentService {
     Parent save(Parent parent);
     void delete(String id);
     Parent blockParent(String id, boolean block);
+    Parent updateProfile(String email, ParentUpdateRequest req);
 }

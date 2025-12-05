@@ -1,5 +1,6 @@
 package org.app.springapp.service.impl;
 
+import org.app.springapp.dto.ParentUpdateRequest;
 import org.app.springapp.entity.*;
 import org.app.springapp.exception.NotFoundException;
 import org.app.springapp.repository.*;
@@ -45,5 +46,18 @@ public class ParentServiceImpl implements ParentService {
         Parent p = getById(id);
         p.setIsBlocked(block);
         return repo.save(p);
+    }
+
+    @Override
+    public Parent updateProfile(String email, ParentUpdateRequest req) {
+        Parent parent = repo.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Parent not found"));
+
+        if (req.getName() != null) parent.setName(req.getName());
+        if (req.getEmail() != null) parent.setEmail(req.getEmail());
+        if (req.getPhone() != null) parent.setPhone(req.getPhone());
+        if (req.getDateOfBirth() != null) parent.setDateOfBirth(req.getDateOfBirth());
+
+        return repo.save(parent);
     }
 }

@@ -38,6 +38,7 @@ import {toast} from 'sonner';
 import {Plus, UserPlus, Check, Clock, Trash2, Upload, ScrollText, EditIcon} from 'lucide-react';
 import {ReusableAlertDialog} from "./ui/reusable-alert-dialog.js";
 import {generateChildPDF} from "../lib/pdf-generator.js";
+import {resolveAvatarUrl} from "../api/image";
 
 interface ChildrenPanelProps {
     currentParent: Parent;
@@ -64,7 +65,6 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
     const [withdrawChildFromClass, setWithdrawChildFromClass] = useState<Child | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Form states
     const [childFirstName, setChildFirstName] = useState('');
     const [childLastName, setChildLastName] = useState('');
     const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_OPTIONS[0]);
@@ -362,7 +362,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                 <div className="flex items-start justify-between">
                                     <div className="flex items-center gap-3">
                                         <Avatar className="w-12 h-12">
-                                            <AvatarImage src={child.avatar}/>
+                                            <AvatarImage src={resolveAvatarUrl(child.avatar)} />
                                             <AvatarFallback>{child.name[0]}</AvatarFallback>
                                         </Avatar>
                                         <div>
@@ -577,7 +577,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                 {uploadedPhoto && (
                                     <div className="flex justify-center">
                                         <Avatar className="w-24 h-24">
-                                            <AvatarImage src={childToEdit?.avatar}/>
+                                            <AvatarImage src={resolveAvatarUrl(uploadedPhoto || childToEdit?.avatar)}/>
                                             <AvatarFallback>Photo</AvatarFallback>
                                         </Avatar>
                                     </div>

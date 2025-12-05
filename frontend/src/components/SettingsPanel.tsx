@@ -13,17 +13,8 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-
-// TODO: Dodasz do backendu i do api/index.ts:
-async function updateParentProfile(parentId: string, data: Partial<Parent>) {
-    console.log("API: updateParentProfile", parentId, data);
-    return Promise.resolve();
-}
-
-async function changePassword(parentId: string, currentPassword: string, newPassword: string) {
-    console.log("API: changePassword", parentId, currentPassword, newPassword);
-    return Promise.resolve();
-}
+import {changePassword, updateParentProfile} from "../api";
+import {useUser} from "../context/UserContext";
 
 interface SettingsPanelProps {
     currentParent: Parent;
@@ -41,9 +32,10 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
-    // Rozbijanie imienia
     const [editFirstName, setEditFirstName] = useState("");
     const [editLastName, setEditLastName] = useState("");
+
+    const { setParent } = useUser();
 
     useEffect(() => {
         const [first, ...lastParts] = currentParent.name.split(" ");
@@ -63,19 +55,20 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
         }
 
         const fullName = `${editFirstName.trim()} ${editLastName.trim()}`;
-        const updates: Partial<Parent> = {
-            name: fullName,
-            email,
-            dateOfBirth: dateOfBirth || undefined,
-            phone: phone || undefined
-        };
 
         try {
-            await updateParentProfile(currentParent.id, updates);
-            toast.success("Profile updated successfully!");
+            const updated = await updateParentProfile({
+                name: fullName,
+                email,
+                phone,
+                dateOfBirth,
+            });
+
+            setParent(updated);
+            toast.success("Profile updated!");
             setIsEditDialogOpen(false);
         } catch (err: any) {
-            toast.error(err.message || "Failed to update profile.");
+            toast.error(err.message || "Update failed");
         }
     };
 
@@ -87,25 +80,26 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
             return;
         }
 
-        if (newPassword.length < 6) {
-            toast.error("New password must be at least 6 characters long.");
-            return;
-        }
-
         if (newPassword !== confirmPassword) {
-            toast.error("Passwords do not match.");
+            toast.error("New passwords do not match.");
             return;
         }
 
         try {
-            await changePassword(currentParent.id, currentPassword, newPassword);
+            await changePassword({
+                currentPassword,
+                newPassword
+            });
+
             toast.success("Password changed successfully!");
+            setIsPasswordDialogOpen(false);
+
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-            setIsPasswordDialogOpen(false);
+
         } catch (err: any) {
-            toast.error(err.message || "Failed to change password.");
+            toast.error(err.message || "Failed to change password");
         }
     };
 
