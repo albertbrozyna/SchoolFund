@@ -9,6 +9,7 @@ import type {
     Payment,
     PendingApproval,
 } from './types';
+import {useState} from "react";
 
 // --- AUTH ---
 
@@ -23,6 +24,11 @@ export interface RegisterRequest {
     password: string;
     phone?: string;
     dateOfBirth?: string;
+}
+
+export interface ChangePasswordRequest {
+    currentPassword: string;
+    newPassword: string;
 }
 
 export async function login(req: LoginRequest): Promise<{ parent: Parent; token: string }> {
@@ -45,8 +51,31 @@ export async function register(req: RegisterRequest): Promise<{ parent: Parent; 
     return { parent, token: auth.token };
 }
 
+export async function changePassword(data: ChangePasswordRequest) {
+    return apiFetch("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify(data),
+    });
+}
+
 export async function logout() {
     await apiFetch('/auth/logout', { method: 'POST' });
+}
+
+// --- PARENT ---
+
+export interface UpdateParentRequest {
+    name?: string;
+    email?: string;
+    phone?: string;
+    dateOfBirth?: string;
+}
+
+export async function updateParentProfile(data: UpdateParentRequest): Promise<Parent> {
+    return apiFetch<Parent>("/api/parent/me", {
+        method: "PUT",
+        body: JSON.stringify(data),
+    });
 }
 
 // --- ADMIN ---

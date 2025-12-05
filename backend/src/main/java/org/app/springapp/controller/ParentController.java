@@ -5,6 +5,9 @@ import org.app.springapp.dto.DepositRequestDTO;
 import org.app.springapp.dto.WithdrawRequestDTO;
 import org.app.springapp.entity.Parent;
 import org.app.springapp.service.ParentService;
+import org.app.springapp.dto.ParentUpdateRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -32,4 +35,13 @@ public class ParentController {
         return parentService.withdraw(id, request.getAmount());
     }
 
+    @PutMapping("/me")
+    public ResponseEntity<Parent> updateProfile(
+            Authentication authentication,
+            @RequestBody ParentUpdateRequest req
+    ) {
+        String email = authentication.getName();
+        Parent updated = parentService.updateProfile(email, req);
+        return ResponseEntity.ok(updated);
+    }
 }

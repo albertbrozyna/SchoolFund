@@ -39,6 +39,7 @@ import {
 } from "./ui/alert-dialog";
 import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar.js";
 import {generateClassPDF} from "../lib/pdf-generator.js";
+import {resolveAvatarUrl} from "../api/image";
 
 interface ClassesPanelProps {
     currentParent: Parent;
@@ -379,7 +380,7 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                      className="flex items-center justify-between border-b last:border-b-0 py-2">
                                     <div className="flex items-center gap-3">
                                         <Avatar className="size-8">
-                                            <AvatarImage src={child.avatar} alt={child.name}/>
+                                            <AvatarImage src={resolveAvatarUrl(child.avatar)} alt={child.name}/>
                                             <AvatarFallback>{child.name[0]}</AvatarFallback>
                                         </Avatar>
                                         <div>

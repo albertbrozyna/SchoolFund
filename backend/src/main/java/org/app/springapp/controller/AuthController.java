@@ -42,4 +42,13 @@ public class AuthController {
 
         return ResponseEntity.ok("Logged out");
     }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(
+            Authentication auth,
+            @RequestBody ChangePasswordRequest request
+    ) {
+        authService.changePassword(auth.getName(), request);
+        return ResponseEntity.ok("Password updated");
+    }
 }

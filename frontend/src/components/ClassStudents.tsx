@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { Users, FileText } from 'lucide-react';
 import { generateChildPDF } from '../lib/pdf-generator';
+import {resolveAvatarUrl} from "../api/image";
 
 interface ClassStudentsProps {
   currentParent: Parent;
@@ -143,7 +144,7 @@ export function ClassStudents({ currentParent }: ClassStudentsProps) {
                     <CardHeader>
                       <div className="flex items-center gap-3">
                         <Avatar className="w-12 h-12">
-                          <AvatarImage src={student.avatar} />
+                          <AvatarImage src={resolveAvatarUrl(student.avatar)} />
                           <AvatarFallback>{student.name[0]}</AvatarFallback>
                         </Avatar>
                         <div className="flex-1">
