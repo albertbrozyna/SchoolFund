@@ -15,6 +15,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CollectionServiceImpl implements CollectionService {
     private final CollectionRepository repo;
+    private final FileStorageService fileStorageService;
 
     @Override
     public List<Collection> getAll() {
@@ -54,8 +55,21 @@ public class CollectionServiceImpl implements CollectionService {
 
         c.setActive(true);
         c.setCreatedAt(LocalDateTime.now());
+        c.setIban(generateFakeIban());
 
         return repo.save(c);
+    }
+
+    private String generateFakeIban() {
+        String country = "PL";
+        int checksum = (int)(Math.random() * 90 + 10);
+        StringBuilder account = new StringBuilder();
+
+        for (int i = 0; i < 26; i++) {
+            account.append((int)(Math.random() * 10));
+        }
+
+        return country + checksum + account;
     }
 
     @Override
@@ -83,7 +97,16 @@ public class CollectionServiceImpl implements CollectionService {
     public void updateImage(String id, String base64Image) {
         Collection c = repo.findById(id)
                 .orElseThrow(() -> new NotFoundException("Collection not found"));
-        c.setImage(base64Image);
+
+        if (base64Image != null) {
+            if (c.getImage() != null) {
+                fileStorageService.deleteFile(c.getImage());
+            }
+
+            String savedPath = fileStorageService.saveBase64CollectionImage(base64Image);
+            c.setImage(savedPath);
+        }
+
         repo.save(c);
     }
 }

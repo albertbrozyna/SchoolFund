@@ -1,6 +1,7 @@
 package org.app.springapp.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.app.springapp.common.constants.AppConstants;
 import org.app.springapp.service.FileStorageService;
 import org.springframework.stereotype.Service;
 
@@ -12,10 +13,24 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class FileStorageServiceImpl implements FileStorageService {
-    private final String uploadPath = System.getProperty("user.dir") + "/uploads/avatars/";
+
+    private final String avatarsPath =
+            System.getProperty("user.dir") + "/" + AppConstants.AVATARS_DIR + "/";
+
+    private final String collectionsPath =
+            System.getProperty("user.dir") + "/" + AppConstants.COLLECTIONS_DIR + "/";
 
     @Override
     public String saveBase64Image(String base64) {
+        return saveBase64ToFolder(base64, avatarsPath, "/uploads/avatars/");
+    }
+
+    @Override
+    public String saveBase64CollectionImage(String base64) {
+        return saveBase64ToFolder(base64, collectionsPath, "/uploads/collections/");
+    }
+
+    private String saveBase64ToFolder(String base64, String targetFolder, String publicUrlPrefix) {
         try {
             if (base64 == null || !base64.contains(",")) return null;
 
@@ -24,21 +39,20 @@ public class FileStorageServiceImpl implements FileStorageService {
             String data = parts[1];
 
             String extension = metadata.contains("png") ? "png" :
-                    metadata.contains("jpg") || metadata.contains("jpeg") ? "jpg" : "png";
+                    (metadata.contains("jpg") || metadata.contains("jpeg")) ? "jpg" : "png";
 
             byte[] decoded = Base64.getDecoder().decode(data);
             String filename = UUID.randomUUID() + "." + extension;
 
-            File dir = new File(uploadPath);
+            File dir = new File(targetFolder);
             if (!dir.exists()) dir.mkdirs();
 
-            File file = new File(uploadPath + filename);
-
+            File file = new File(targetFolder + filename);
             try (FileOutputStream fos = new FileOutputStream(file)) {
                 fos.write(decoded);
             }
 
-            return "/uploads/avatars/" + filename;
+            return publicUrlPrefix + filename;
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -47,20 +61,30 @@ public class FileStorageServiceImpl implements FileStorageService {
     }
 
     @Override
-    public boolean deleteFile(String url) {
+    public void deleteFile(String url) {
         try {
-            if (url == null || !url.startsWith("/uploads/avatars/")) return false;
+            if (url == null) return;
 
-            String uploadBase = System.getProperty("user.dir") + "/uploads/avatars/";
-            String filename = url.replace("/uploads/avatars/", "");
-
-            File file = new File(uploadBase + filename);
-            if (file.exists()) {
-                return file.delete();
+            String basePath;
+            if (url.startsWith("/uploads/avatars/")) {
+                basePath = avatarsPath;
+            } else if (url.startsWith("/uploads/collections/")) {
+                basePath = collectionsPath;
+            } else {
+                return;
             }
+
+            String filename = url.replace("/uploads/avatars/", "")
+                    .replace("/uploads/collections/", "");
+
+            File file = new File(basePath + filename);
+
+            if (file.exists()) {
+                file.delete();
+            }
+
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return false;
     }
 }

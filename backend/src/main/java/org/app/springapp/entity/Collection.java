@@ -30,7 +30,6 @@ public class Collection {
     @Positive
     private double amountPerChild;
 
-    @NotBlank
     private String iban;
 
     private String image;
