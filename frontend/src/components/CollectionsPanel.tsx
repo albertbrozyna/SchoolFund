@@ -36,6 +36,7 @@ import {
     Paperclip,
     ScrollText,
     Pencil,
+    Lock,
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
@@ -263,6 +264,11 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
     const handleMakePayment = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        if (isCollectionBlocked(selectedCollection!)) {
+            toast.error("This collection is blocked. Payments are disabled.");
+            return;
+        }
+
         if (!selectedCollection || !paymentAmount) {
             toast.error('Please fill in all required fields');
             return;
@@ -309,6 +315,11 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
 
     const handleMakeWithdrawal = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (isCollectionBlocked(selectedCollection!)) {
+            toast.error("This collection is blocked. Withdrawals are disabled.");
+            return;
+        }
 
         if (!selectedCollection || !withdrawalAmount) {
             toast.error('Please fill in all required fields');
@@ -425,6 +436,10 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
 
     const isTreasurer = (classId: string) => {
         return myClasses.some((c) => c.id === classId);
+    };
+
+    const isCollectionBlocked = (collection: Collection) => {
+        return Boolean(collection.isBlocked);
     };
 
     return (
@@ -602,7 +617,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             <span>Status: Active</span>
                                                             <span>IBAN: {collection.iban}</span>
                                                         </div>
-                                                        {isTreasurer(collection.classId) && collection.active && (
+                                                        {isTreasurer(collection.classId) && !isCollectionBlocked(collection) && collection.active && (
                                                             <Button
                                                                 variant="outline"
                                                                 className="mb-2"
@@ -615,13 +630,22 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                     <div className="flex items-start justify-between w-full gap-4">
                                                         <div className="flex-1">
                                                             <div className="flex items-center gap-2">
-                                                                <CardTitle>{collection.name}</CardTitle>
-                                                                {isTreasurer(collection.classId) && (
-                                                                    <Badge variant="secondary" className="gap-2 py-0 m-0">
-                                                                        <Crown className="w-3 h-3" />
-                                                                        Treasurer
-                                                                    </Badge>
-                                                                )}
+                                                                <div className="flex items-center gap-2">
+                                                                    <CardTitle>{collection.name}</CardTitle>
+
+                                                                    {isCollectionBlocked(collection) && (
+                                                                        <Badge variant="destructive" className="gap-1">
+                                                                            <Lock className="w-3 h-3" /> Blocked
+                                                                        </Badge>
+                                                                    )}
+
+                                                                    {isTreasurer(collection.classId) && (
+                                                                        <Badge variant="secondary" className="gap-2 py-0 m-0">
+                                                                            <Crown className="w-3 h-3" />
+                                                                            Treasurer
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
                                                             </div>
                                                             <CardDescription className="flex text-base">
                                                                 Class: {getClassName(collection.classId)}
@@ -681,7 +705,9 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                         <div className="flex gap-4">
                                                             <Button
                                                                 variant="outline"
+                                                                disabled={isCollectionBlocked(collection)}
                                                                 onClick={() => {
+                                                                    if (isCollectionBlocked(collection)) return;
                                                                     setSelectedCollection(collection);
                                                                     setPaymentAmount(collection.amountPerChild.toString());
                                                                     setDepositType('child');
@@ -694,7 +720,9 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             {isTreasurer(collection.classId) && (
                                                                 <Button
                                                                     variant="outline"
+                                                                    disabled={isCollectionBlocked(collection)}
                                                                     onClick={() => {
+                                                                        if (isCollectionBlocked(collection)) return;
                                                                         setSelectedCollection(collection);
                                                                         setWithdrawalAmount('');
                                                                         setWithdrawType('collection');
@@ -708,7 +736,11 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                         </div>
                                                         <Button
                                                             variant="outline"
-                                                            onClick={() => handleAttachmentClick(collection)}
+                                                            disabled={isCollectionBlocked(collection)}
+                                                            onClick={() => {
+                                                                if (isCollectionBlocked(collection)) return;
+                                                                handleAttachmentClick(collection);
+                                                            }}
                                                         >
                                                             <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
                                                         </Button>
@@ -726,7 +758,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             <ScrollText className="mr-2 h-4 w-4" /> Generate Report
                                                         </Button>
 
-                                                        {isTreasurer(collection.classId) && collection.active && (
+                                                        {isTreasurer(collection.classId) && collection.active && !isCollectionBlocked(collection) && (
                                                             <Button
                                                                 variant="destructive"
                                                                 onClick={() => setCollectionToClose(collection)}

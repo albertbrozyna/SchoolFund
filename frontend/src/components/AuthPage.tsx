@@ -75,7 +75,6 @@ export function AuthPage({onLogin}: AuthPageProps) {
             } else {
                 const { parent, token } = await login({ email, password });
                 onLogin(parent, token);
-                toast.success('Welcome back!');
             }
         } catch (err: any) {
             toast.error(err.message || 'Authentication error');

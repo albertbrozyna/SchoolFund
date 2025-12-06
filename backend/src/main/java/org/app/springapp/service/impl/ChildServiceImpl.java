@@ -48,6 +48,16 @@ public class ChildServiceImpl implements ChildService {
         Child existing = childRepo.findById(id)
                 .orElseThrow(() -> new NotFoundException("Child not found: " + id));
 
+        if (patch.getClassId() != null && !Objects.equals(patch.getClassId(), existing.getClassId())) {
+
+            ClassRoom clazz = classRepo.findById(existing.getClassId())
+                    .orElseThrow(() -> new NotFoundException("Class not found"));
+
+            if (Boolean.TRUE.equals(clazz.getIsBlocked())) {
+                throw new IllegalStateException("Cannot modify class membership. Class is blocked.");
+            }
+        }
+
         if (patch.getName() != null) existing.setName(patch.getName());
 
         if (patch.getAvatar() != null) {
@@ -74,12 +84,22 @@ public class ChildServiceImpl implements ChildService {
     @Override
     public void delete(String id) {
         Child child = childRepo.findById(id).orElse(null);
+
+        if (child != null && child.getClassId() != null) {
+            ClassRoom clazz = classRepo.findById(child.getClassId())
+                    .orElseThrow(() -> new NotFoundException("Class not found"));
+
+            if (Boolean.TRUE.equals(clazz.getIsBlocked())) {
+                throw new IllegalStateException("Cannot delete child. Class is blocked.");
+            }
+        }
+
         if (child != null && child.getAvatar() != null && child.getAvatar().startsWith("/uploads/avatars/")) {
             fileStorageService.deleteFile(child.getAvatar());
         }
 
-        childRepo.deleteById(id);
         approvalRepo.deleteByChildId(id);
+        childRepo.deleteById(id);
     }
 
     @Override
@@ -91,6 +111,10 @@ public class ChildServiceImpl implements ChildService {
             .filter(c -> c.getCode().equalsIgnoreCase(classCode))
             .findFirst()
             .orElseThrow(() -> new BadRequestException("Invalid class code"));
+
+        if (Boolean.TRUE.equals(clazz.getIsBlocked())) {
+            throw new IllegalStateException("This class is blocked and cannot accept new members.");
+        }
 
         if (clazz.getId().equals(child.getClassId())) {
             throw new BadRequestException("Child already in this class");
@@ -112,7 +136,17 @@ public class ChildServiceImpl implements ChildService {
     @Override
     public void withdrawFromClass(String childId) {
         Child child = childRepo.findById(childId)
-            .orElseThrow(() -> new NotFoundException("Child not found: " + childId));
+                .orElseThrow(() -> new NotFoundException("Child not found: " + childId));
+
+        if (child.getClassId() != null) {
+            ClassRoom clazz = classRepo.findById(child.getClassId())
+                    .orElseThrow(() -> new NotFoundException("Class not found"));
+
+            if (Boolean.TRUE.equals(clazz.getIsBlocked())) {
+                throw new IllegalStateException("Cannot leave class. Class is blocked.");
+            }
+        }
+
         child.setClassId(null);
         child.setApproved(false);
         childRepo.save(child);
@@ -122,16 +156,34 @@ public class ChildServiceImpl implements ChildService {
     @Override
     public void cancelJoinRequest(String childId) {
         Child child = childRepo.findById(childId)
-            .orElseThrow(() -> new NotFoundException("Child not found: " + childId));
+                .orElseThrow(() -> new NotFoundException("Child not found: " + childId));
+
+        if (child.getClassId() != null) {
+            ClassRoom clazz = classRepo.findById(child.getClassId())
+                    .orElseThrow(() -> new NotFoundException("Class not found"));
+
+            if (Boolean.TRUE.equals(clazz.getIsBlocked())) {
+                throw new IllegalStateException("Cannot cancel join request. Class is blocked.");
+            }
+        }
+
         child.setClassId(null);
-        childRepo.save(child);
         approvalRepo.deleteByChildId(childId);
+        childRepo.save(child);
     }
 
     @Override
     public void kickFromClass(String childId) {
         Child child = childRepo.findById(childId)
             .orElseThrow(() -> new NotFoundException("Child not found: " + childId));
+
+        ClassRoom classRoom = classRepo.findById(child.getClassId())
+                .orElseThrow(() -> new NotFoundException("Class not found"));
+
+        if (Boolean.TRUE.equals(classRoom.getIsBlocked())) {
+            throw new IllegalStateException("Cannot remove members. Class is blocked.");
+        }
+
         child.setClassId(null);
         child.setApproved(null);
         childRepo.save(child);

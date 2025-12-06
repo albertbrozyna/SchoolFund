@@ -54,6 +54,12 @@ public class AdminController {
 
     @DeleteMapping("/classes/{id}")
     public void deleteClass(@PathVariable String id) {
+        ClassRoom c = classRoomService.getById(id);
+
+        if (Boolean.TRUE.equals(c.getIsBlocked())) {
+            throw new IllegalStateException("Cannot delete blocked class.");
+        }
+
         classRoomService.delete(id);
     }
 
