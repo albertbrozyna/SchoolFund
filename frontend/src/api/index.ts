@@ -197,8 +197,8 @@ export async function getClasses(params?: { treasurerId?: string; onlyActive?: b
 }
 
 export async function createClassRoom(name: string, treasurerId: string) {
-    return apiFetch<ClassRoom>('/api/classes', {
-        method: 'POST',
+    return apiFetch("/api/classes", {
+        method: "POST",
         body: JSON.stringify({ name, treasurerId }),
     });
 }

@@ -1,9 +1,9 @@
 package org.app.springapp.controller;
 
+import org.app.springapp.dto.CreateClassRequest;
 import org.app.springapp.entity.Child;
 import org.app.springapp.entity.ClassRoom;
 import org.app.springapp.entity.PendingApproval;
-import org.app.springapp.repository.PendingApprovalRepository;
 import org.app.springapp.service.ChildService;
 import org.app.springapp.service.ClassRoomService;
 import org.springframework.web.bind.annotation.*;
@@ -14,10 +14,8 @@ import java.util.List;
 @RequestMapping("/api/classes")
 @RequiredArgsConstructor
 public class ClassesController {
-
     private final ClassRoomService classRoomService;
     private final ChildService childService;
-    private final PendingApprovalRepository approvalRepo;
 
     // GET /api/classes?treasurerId=...
     @GetMapping
@@ -36,8 +34,8 @@ public class ClassesController {
 
     // POST /api/classes
     @PostMapping
-    public ClassRoom create(@RequestBody ClassRoom c) {
-        return classRoomService.save(c);
+    public ClassRoom create(@RequestBody CreateClassRequest req) {
+        return classRoomService.createClass(req.getName(), req.getTreasurerId());
     }
 
     // DELETE /api/classes/{id}

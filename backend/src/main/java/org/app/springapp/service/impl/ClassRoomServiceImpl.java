@@ -75,4 +75,19 @@ public class ClassRoomServiceImpl implements ClassRoomService {
         childRepo.save(child);
         approvalRepo.deleteById(approvalId);
     }
+
+    @Override
+    public ClassRoom createClass(String name, String treasurerId) {
+
+        ClassRoom c = new ClassRoom();
+        c.setId(UUID.randomUUID().toString());
+        c.setName(name);
+        c.setTreasurerId(treasurerId);
+        c.setCreatedAt(LocalDateTime.now());
+        c.setIsBlocked(false);
+
+        c.setCode(UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+
+        return classRepo.save(c);
+    }
 }
