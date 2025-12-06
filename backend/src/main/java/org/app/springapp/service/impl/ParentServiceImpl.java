@@ -13,6 +13,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ParentServiceImpl implements ParentService {
     private final ParentRepository repo;
+    private final FileStorageService fileStorageService;
 
     @Override
     public List<Parent> getAll() {
@@ -79,15 +80,32 @@ public class ParentServiceImpl implements ParentService {
     }
 
 
+    @Override
     public Parent updateProfile(String email, ParentUpdateRequest req) {
         Parent parent = repo.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("Parent not found"));
+                .orElseThrow(() -> new NotFoundException("Parent not found: " + email));
 
         if (req.getName() != null) parent.setName(req.getName());
         if (req.getEmail() != null) parent.setEmail(req.getEmail());
         if (req.getPhone() != null) parent.setPhone(req.getPhone());
         if (req.getDateOfBirth() != null) parent.setDateOfBirth(req.getDateOfBirth());
 
+        if (req.getAvatar() != null) {
+            if (req.getAvatar().startsWith("data:image")) {
+
+                if (parent.getAvatar() != null && parent.getAvatar().startsWith("/uploads/avatars/")) {
+                    fileStorageService.deleteFile(parent.getAvatar());
+                }
+
+                String url = fileStorageService.saveBase64Image(req.getAvatar());
+                parent.setAvatar(url);
+
+            } else {
+                parent.setAvatar(req.getAvatar());
+            }
+        }
+
         return repo.save(parent);
     }
+
 }

@@ -17,6 +17,7 @@ public class Parent {
     private String password;
 
     private String name;
+    private String avatar;
     private String email;
     private double balance;
 

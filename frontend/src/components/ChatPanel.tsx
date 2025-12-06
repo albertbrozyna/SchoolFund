@@ -3,7 +3,7 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/ca
 import {Button} from './ui/button';
 import {Input} from './ui/input';
 import {ScrollArea} from './ui/scroll-area';
-import {Avatar, AvatarFallback} from './ui/avatar';
+import {Avatar, AvatarFallback, AvatarImage} from './ui/avatar';
 import {Badge} from './ui/badge';
 import {toast} from 'sonner';
 import {Send, MessageCircle, Search} from 'lucide-react';
@@ -15,6 +15,7 @@ import {
     markMessageAsRead,
     getClasses,
 } from '../api';
+import {resolveAvatarUrl} from "../api/image";
 
 interface ChatPanelProps {
     currentParent: Parent;
@@ -150,7 +151,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                                         selectedParentId === parent.id ? 'bg-accent' : ''
                                                     }`}
                                                 >
-                                                    <Avatar>
+                                                    <Avatar className="w-10 h-10">
+                                                        <AvatarImage src={resolveAvatarUrl(parent.avatar)} />
                                                         <AvatarFallback>{parent.name[0]}</AvatarFallback>
                                                     </Avatar>
                                                     <div className="flex-1 text-left">
@@ -181,7 +183,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                                     selectedParentId === parent.id ? 'bg-accent' : ''
                                                 }`}
                                             >
-                                                <Avatar>
+                                                <Avatar className="w-10 h-10">
+                                                    <AvatarImage src={resolveAvatarUrl(parent.avatar)} />
                                                     <AvatarFallback>{parent.name[0]}</AvatarFallback>
                                                 </Avatar>
                                                 <div className="flex-1 text-left">

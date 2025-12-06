@@ -69,6 +69,7 @@ export interface UpdateParentRequest {
     email?: string;
     phone?: string;
     dateOfBirth?: string;
+    avatar?: string;
 }
 
 export async function updateParentProfile(data: UpdateParentRequest): Promise<Parent> {

@@ -13,8 +13,10 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import {changePassword, updateParentProfile} from "../api";
-import {useUser} from "../context/UserContext";
+import { changePassword, updateParentProfile } from "../api";
+import { useUser } from "../context/UserContext";
+import { Camera } from "lucide-react";
+import {resolveAvatarUrl} from "../api/image";
 
 interface SettingsPanelProps {
     currentParent: Parent;
@@ -35,7 +37,7 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
     const [editFirstName, setEditFirstName] = useState("");
     const [editLastName, setEditLastName] = useState("");
 
-    const { setParent } = useUser();
+    const { parent, setParent } = useUser();
 
     useEffect(() => {
         const [first, ...lastParts] = currentParent.name.split(" ");
@@ -46,13 +48,38 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
         setPhone(currentParent.phone || "");
     }, [currentParent]);
 
+    /* ---------------------------------------
+       AUTO-UPLOAD AVATAR IMMEDIATELY
+    --------------------------------------- */
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+            try {
+                const base64 = reader.result as string;
+
+                const updated = await updateParentProfile({
+                    avatar: base64
+                });
+
+                setParent(updated);
+                toast.success("Avatar updated!");
+
+            } catch (err: any) {
+                toast.error(err.message || "Failed to upload avatar");
+            }
+        };
+
+        reader.readAsDataURL(file);
+    };
+
+    /* ---------------------------------------
+       SAVE PROFILE (NAME / EMAIL ETC)
+    --------------------------------------- */
     const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
-
-        if (!editFirstName.trim() || !editLastName.trim() || !email.trim()) {
-            toast.error("Name, Last Name, and Email are required.");
-            return;
-        }
 
         const fullName = `${editFirstName.trim()} ${editLastName.trim()}`;
 
@@ -61,17 +88,21 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                 name: fullName,
                 email,
                 phone,
-                dateOfBirth,
+                dateOfBirth
             });
 
             setParent(updated);
             toast.success("Profile updated!");
             setIsEditDialogOpen(false);
+
         } catch (err: any) {
             toast.error(err.message || "Update failed");
         }
     };
 
+    /* ---------------------------------------
+       CHANGE PASSWORD
+    --------------------------------------- */
     const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -91,7 +122,7 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                 newPassword
             });
 
-            toast.success("Password changed successfully!");
+            toast.success("Password changed!");
             setIsPasswordDialogOpen(false);
 
             setCurrentPassword("");
@@ -105,26 +136,53 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2>Settings</h2>
-                    <p className="text-muted-foreground">Change your personal information.</p>
-                </div>
+            <div>
+                <h2>Settings</h2>
+                <p className="text-muted-foreground">Change your personal information.</p>
             </div>
 
             <Card className="pb-6">
                 <CardHeader className="flex gap-3 justify-between">
                     <CardTitle className="flex gap-3">
-                        <Avatar className="w-48 h-48">
-                            <AvatarImage src="https://api.dicebear.com/7.x/avataaars/svg?seed=1" />
-                            <AvatarFallback>Photo</AvatarFallback>
-                        </Avatar>
+                        <div className="relative w-48 h-48">
+
+                            {/* SHOW UPDATED AVATAR */}
+                            <Avatar className="w-48 h-48">
+                                <AvatarImage src={resolveAvatarUrl(parent?.avatar)} />
+                                <AvatarFallback>{parent?.name?.[0]}</AvatarFallback>
+                            </Avatar>
+
+                            {/* CAMERA BUTTON */}
+                            <button
+                                type="button"
+                                onClick={() => document.getElementById("avatarUpload")?.click()}
+                                className="
+                                    absolute bottom-2 right-2
+                                    bg-black/70 text-white
+                                    w-10 h-10 rounded-full
+                                    flex items-center justify-center
+                                    hover:bg-black/90
+                                    transition
+                                "
+                            >
+                                <Camera className="w-5 h-5" />
+                            </button>
+
+                            {/* HIDDEN FILE INPUT */}
+                            <input
+                                id="avatarUpload"
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={handlePhotoUpload}
+                            />
+                        </div>
 
                         <CardDescription className="flex flex-col justify-around text-xl font-normal h-48 py-5">
-                            <span>Name: <span className="text-black">{currentParent.name}</span></span>
-                            <span>E-mail: <span className="text-black">{currentParent.email}</span></span>
-                            <span>Date of birth: <span className="text-black">{currentParent.dateOfBirth}</span></span>
-                            <span>Phone: <span className="text-black">{currentParent.phone}</span></span>
+                            <span>Name: <span className="text-black">{parent?.name}</span></span>
+                            <span>E-mail: <span className="text-black">{parent?.email}</span></span>
+                            <span>Date of birth: <span className="text-black">{parent?.dateOfBirth}</span></span>
+                            <span>Phone: <span className="text-black">{parent?.phone}</span></span>
                         </CardDescription>
                     </CardTitle>
 
@@ -139,122 +197,73 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                 </CardHeader>
             </Card>
 
+            {/* EDIT DIALOG */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Edit Profile</DialogTitle>
-                        <DialogDescription>Update your personal information.</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSaveProfile} className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="editFirstName">First Name</Label>
-                                <Input
-                                    id="editFirstName"
-                                    value={editFirstName}
-                                    onChange={(e) => setEditFirstName(e.target.value)}
-                                    required
-                                />
+                            <div>
+                                <Label>First Name</Label>
+                                <Input value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} />
                             </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="editLastName">Last Name</Label>
-                                <Input
-                                    id="editLastName"
-                                    value={editLastName}
-                                    onChange={(e) => setEditLastName(e.target.value)}
-                                    required
-                                />
+                            <div>
+                                <Label>Last Name</Label>
+                                <Input value={editLastName} onChange={(e) => setEditLastName(e.target.value)} />
                             </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="editEmail">Email</Label>
-                            <Input
-                                id="editEmail"
-                                type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                required
-                            />
-                        </div>
+                        <Label>Email</Label>
+                        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="editDateOfBirth">Date of Birth</Label>
-                                <Input
-                                    id="editDateOfBirth"
-                                    type="date"
-                                    value={dateOfBirth}
-                                    onChange={(e) => setDateOfBirth(e.target.value)}
-                                />
+                            <div>
+                                <Label>Date of Birth</Label>
+                                <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
                             </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="editPhone">Phone</Label>
-                                <Input
-                                    id="editPhone"
-                                    type="tel"
-                                    value={phone}
-                                    onChange={(e) => setPhone(e.target.value)}
-                                />
+                            <div>
+                                <Label>Phone</Label>
+                                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
                             </div>
                         </div>
 
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit">Save Changes</Button>
-                        </div>
+                        <Button className="w-full mt-4" type="submit">
+                            Save changes
+                        </Button>
                     </form>
                 </DialogContent>
             </Dialog>
 
+            {/* PASSWORD DIALOG */}
             <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Change Password</DialogTitle>
-                        <DialogDescription>Update your password for security.</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleChangePassword} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="currentPassword">Current Password</Label>
-                            <Input
-                                id="currentPassword"
-                                type="password"
-                                value={currentPassword}
-                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                required
-                            />
+                        <div>
+                            <Label>Current Password</Label>
+                            <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="newPassword">New Password</Label>
-                            <Input
-                                id="newPassword"
-                                type="password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                required
-                                minLength={6}
-                            />
+                        <div>
+                            <Label>New Password</Label>
+                            <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                            <Input
-                                id="confirmPassword"
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                required
-                                minLength={6}
-                            />
+                        <div>
+                            <Label>Confirm New Password</Label>
+                            <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
                         </div>
 
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit">Change Password</Button>
-                        </div>
+                        <Button className="w-full mt-4" type="submit">
+                            Change Password
+                        </Button>
                     </form>
                 </DialogContent>
             </Dialog>

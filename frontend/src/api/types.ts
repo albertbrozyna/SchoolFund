@@ -2,6 +2,7 @@ export interface Parent {
     id: string;
     password: string;
     name: string;
+    avatar?: string;
     email: string;
     balance: number;
     isAdmin: boolean;
