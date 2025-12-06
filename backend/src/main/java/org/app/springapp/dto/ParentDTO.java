@@ -7,6 +7,7 @@ import java.time.*;
 public class ParentDTO {
     private String id;
     private String name;
+    private String avatar;
     private String email;
     private double balance;
     private Boolean isAdmin;
