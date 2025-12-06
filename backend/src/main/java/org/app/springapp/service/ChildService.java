@@ -14,4 +14,5 @@ public interface ChildService {
     void withdrawFromClass(String childId);
     void cancelJoinRequest(String childId);
     void kickFromClass(String childId);
+    public Child getById(String id);
 }

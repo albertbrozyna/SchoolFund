@@ -137,4 +137,10 @@ public class ChildServiceImpl implements ChildService {
         childRepo.save(child);
         approvalRepo.deleteByChildId(childId);
     }
+
+    @Override
+    public Child getById(String id) {
+        return childRepo.findById(id)
+            .orElseThrow(() -> new NotFoundException("Child not found: " + id));
+    }
 }
