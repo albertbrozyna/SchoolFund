@@ -7,7 +7,7 @@ public interface ClassRoomService {
     List<ClassRoom> getAll();
     ClassRoom save(ClassRoom c);
     void delete(String id);
-
+    ClassRoom createClass(String name, String treasurerId);
     List<ClassRoom> getByTreasurer(String treasurerId);
     List<PendingApproval> getPendingApprovalsForTreasurer(String treasurerId);
     void approveChild(String approvalId);
