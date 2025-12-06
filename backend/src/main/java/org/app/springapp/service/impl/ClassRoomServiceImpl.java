@@ -50,9 +50,22 @@ public class ClassRoomServiceImpl implements ClassRoomService {
     }
 
     @Override
+    public ClassRoom getById(String id) {
+        return classRepo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Class not found: " + id));
+    }
+
+    @Override
     public void approveChild(String approvalId) {
         PendingApproval approval = approvalRepo.findById(approvalId)
             .orElseThrow(() -> new NotFoundException("Approval not found: " + approvalId));
+
+        ClassRoom classRoom = classRepo.findById(approval.getClassId())
+                .orElseThrow(() -> new NotFoundException("Class not found"));
+
+        if (Boolean.TRUE.equals(classRoom.getIsBlocked())) {
+            throw new IllegalStateException("Cannot approve children. Class is blocked.");
+        }
 
         Child child = childRepo.findById(approval.getChildId())
             .orElseThrow(() -> new NotFoundException("Child not found: " + approval.getChildId()));
@@ -66,6 +79,13 @@ public class ClassRoomServiceImpl implements ClassRoomService {
     public void rejectChild(String approvalId) {
         PendingApproval approval = approvalRepo.findById(approvalId)
             .orElseThrow(() -> new NotFoundException("Approval not found: " + approvalId));
+
+        ClassRoom classRoom = classRepo.findById(approval.getClassId())
+                .orElseThrow(() -> new NotFoundException("Class not found"));
+
+        if (Boolean.TRUE.equals(classRoom.getIsBlocked())) {
+            throw new IllegalStateException("Cannot reject children. Class is blocked.");
+        }
 
         Child child = childRepo.findById(approval.getChildId())
             .orElseThrow(() -> new NotFoundException("Child not found: " + approval.getChildId()));

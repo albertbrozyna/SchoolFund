@@ -12,4 +12,5 @@ public interface ClassRoomService {
     List<PendingApproval> getPendingApprovalsForTreasurer(String treasurerId);
     void approveChild(String approvalId);
     void rejectChild(String approvalId);
+    public ClassRoom getById(String id);
 }

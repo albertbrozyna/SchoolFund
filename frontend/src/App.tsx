@@ -5,6 +5,7 @@ import { Dashboard } from "./components/Dashboard";
 import { Parent } from "./api/types";
 import { apiFetch, setAccessToken } from "./api/client";
 import {useUser} from "./context/UserContext";
+import {toast} from "sonner";
 
 export default function App() {
     const { parent: currentParent, setParent: setCurrentParent } = useUser();
@@ -23,7 +24,15 @@ export default function App() {
         (async () => {
             try {
                 const parent = await apiFetch<Parent>("/auth/me");
-                setCurrentParent(parent);
+
+                if (parent.isBlocked) {
+                    toast.error("Your account is blocked.");
+                    setAccessToken(null);
+                    localStorage.removeItem("accessToken");
+                    setCurrentParent(null);
+                } else {
+                    setCurrentParent(parent);
+                }
             } catch {
                 setAccessToken(null);
                 localStorage.removeItem("accessToken");
@@ -34,9 +43,15 @@ export default function App() {
     }, []);
 
     const handleLogin = (parent: Parent, token: string) => {
+        if (parent.isBlocked) {
+            toast.error("Your account is blocked.");
+            return;
+        }
+
         setCurrentParent(parent);
         setAccessToken(token);
         localStorage.setItem("accessToken", token);
+        toast.success('Welcome back!');
     };
 
     const handleLogout = () => {
