@@ -16,7 +16,7 @@ import {
     approveChildRequest,
     rejectChildRequest,
     kickFromClass,
-    getAllParents
+    getAllParents, getChildById
 } from '../api';
 import {toast} from 'sonner';
 import {
@@ -67,8 +67,8 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
         try {
             const myClassesRes = await getClasses({ treasurerId: currentParent.id });
 
-            setClasses(myClassesRes as any);
-            setMyClasses(myClassesRes as any);
+            setClasses(myClassesRes);
+            setMyClasses(myClassesRes);
 
             const [childrenArrays, approvalsRes, parentsRes] = await Promise.all([
                 Promise.all(myClassesRes.map(c => getStudentsForClass(c.id))),
@@ -76,7 +76,20 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                 getAllParents(),
             ]);
 
-            setChildren(childrenArrays.flat());
+            const childMap: Record<string, Child> = {};
+
+            childrenArrays.flat().forEach(c => {
+                childMap[c.id] = c;
+            });
+
+            for (const a of approvalsRes) {
+                if (!childMap[a.childId]) {
+                    const child = await getChildById(a.childId);
+                    childMap[child.id] = child;
+                }
+            }
+
+            setChildren(Object.values(childMap));
             setPendingApprovals(approvalsRes);
             setParents(parentsRes);
 

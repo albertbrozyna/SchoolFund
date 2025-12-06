@@ -140,6 +140,10 @@ export async function getMyChildren(parentId: string): Promise<Child[]> {
     return apiFetch<Child[]>(`/api/children?parentId=${parentId}`);
 }
 
+export async function getChildById(id: string): Promise<Child> {
+    return apiFetch<Child>(`/api/children/${id}`);
+}
+
 export async function createChild(child: Partial<Child>): Promise<Child> {
     return apiFetch<Child>('/api/children', {
         method: 'POST',

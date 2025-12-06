@@ -63,4 +63,9 @@ public class ChildrenController {
     public void kickFromClass(@PathVariable String id) {
         childService.kickFromClass(id);
     }
+
+    @GetMapping("/{id}")
+    public Child getChild(@PathVariable String id) {
+        return childService.getById(id);
+    }
 }
