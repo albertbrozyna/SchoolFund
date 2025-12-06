@@ -63,6 +63,20 @@ public class DataInitializer implements CommandLineRunner {
         );
         parentService.save(parent2);
 
+        Parent parent3 = new Parent(
+            "p3",
+            passwordEncoder.encode("kotletschabowy"),
+            "Tomasz Perła",
+            "tomek@test.com",
+            300.0,
+            true,
+            false,
+            LocalDateTime.now(),
+            LocalDate.of(1980, 6, 21),
+            "601700822"
+        );
+        parentService.save(parent3);
+
         System.out.println("Parents created");
 
         // ============================
