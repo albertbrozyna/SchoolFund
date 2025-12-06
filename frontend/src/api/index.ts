@@ -252,7 +252,8 @@ export async function closeCollection(id: string) {
 export async function uploadCollectionImage(id: string, base64: string) {
     return apiFetch<void>(`/api/collections/${id}/image`, {
         method: 'POST',
-        body: JSON.stringify(base64),
+        body: base64,
+        headers: { "Content-Type": "text/plain" }
     });
 }
 

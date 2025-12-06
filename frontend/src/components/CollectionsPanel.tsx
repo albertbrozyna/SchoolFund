@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
+import {resolveAvatarUrl} from "../api/image";
 
 interface CollectionsPanelProps {
     currentParent: Parent;
@@ -111,7 +112,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                 ...new Set(
                     myChildren
                         .filter((c) => c.classId && c.approved)
-                        .map((c) => c.classId as string)
+                        .map((c) => c.classId as string),
                 ),
             ];
 
@@ -127,22 +128,20 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
             }
             setCollections(collectionsRes);
 
-            const uniqueClassIdsFromCollections = [
-                ...new Set(collectionsRes.map((c) => c.classId)),
-            ];
+            const uniqueClassIdsFromCollections = [...new Set(collectionsRes.map((c) => c.classId))];
             const childrenArrays = await Promise.all(
-                uniqueClassIdsFromCollections.map((classId) => getStudentsForClass(classId))
+                uniqueClassIdsFromCollections.map((classId) => getStudentsForClass(classId)),
             );
             const allClassChildren = childrenArrays.flat();
             setChildren(allClassChildren);
 
             const paymentsArrays = await Promise.all(
-                collectionsRes.map((col) => getPaymentsForCollection(col.id))
+                collectionsRes.map((col) => getPaymentsForCollection(col.id)),
             );
             setPayments(paymentsArrays.flat());
 
             const withdrawalsArrays = await Promise.all(
-                collectionsRes.map((col) => getWithdrawalsForCollection(col.id))
+                collectionsRes.map((col) => getWithdrawalsForCollection(col.id)),
             );
             setWithdrawals(withdrawalsArrays.flat());
 
@@ -225,6 +224,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
             setSelectedClassId('');
             setAmountPerChild('');
             setCollectionToEdit(null);
+            setCollectionImage(null);
             setIsCreateDialogOpen(false);
         } catch (err: any) {
             console.error(err);
@@ -249,7 +249,6 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
     const handleAttachmentUpload = () => {
         if (!selectedFile || !uploadCollection) return;
 
-        // Tu docelowo można podpiąć backend: /api/collections/{id}/attachments
         console.log(`Uploading file: ${selectedFile.name} to collection: ${uploadCollection.name}`);
         toast.success(`File ${selectedFile.name} uploaded successfully!`);
 
@@ -264,12 +263,17 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
     const handleMakePayment = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (isCollectionBlocked(selectedCollection!)) {
-            toast.error("This collection is blocked. Payments are disabled.");
+        if (!selectedCollection) {
+            toast.error('No collection selected');
             return;
         }
 
-        if (!selectedCollection || !paymentAmount) {
+        if (isCollectionBlocked(selectedCollection)) {
+            toast.error('This collection is blocked. Payments are disabled.');
+            return;
+        }
+
+        if (!paymentAmount) {
             toast.error('Please fill in all required fields');
             return;
         }
@@ -316,12 +320,17 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
     const handleMakeWithdrawal = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (isCollectionBlocked(selectedCollection!)) {
-            toast.error("This collection is blocked. Withdrawals are disabled.");
+        if (!selectedCollection) {
+            toast.error('No collection selected');
             return;
         }
 
-        if (!selectedCollection || !withdrawalAmount) {
+        if (isCollectionBlocked(selectedCollection)) {
+            toast.error('This collection is blocked. Withdrawals are disabled.');
+            return;
+        }
+
+        if (!withdrawalAmount) {
             toast.error('Please fill in all required fields');
             return;
         }
@@ -396,7 +405,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
 
     const getCollectionStats = (collection: Collection) => {
         const classChildren = children.filter(
-            (c) => c.classId === collection.classId && c.approved
+            (c) => c.classId === collection.classId && c.approved,
         );
         const totalChildren = classChildren.length;
         const totalExpected = totalChildren * collection.amountPerChild;
@@ -404,9 +413,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
         const collectionPayments = payments.filter((p) => p.collectionId === collection.id);
         const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
-        const collectionWithdrawals = withdrawals.filter(
-            (w) => w.collectionId === collection.id
-        );
+        const collectionWithdrawals = withdrawals.filter((w) => w.collectionId === collection.id);
         const totalWithdrawn = collectionWithdrawals.reduce((sum, w) => sum + w.amount, 0);
 
         const available = totalPaid - totalWithdrawn;
@@ -428,10 +435,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
     const getPaymentHistory = (collectionId: string) => {
         return payments
             .filter((p) => p.collectionId === collectionId)
-            .sort(
-                (a, b) =>
-                    new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            );
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     };
 
     const isTreasurer = (classId: string) => {
@@ -534,7 +538,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                     <div className="flex flex-col items-center gap-3">
                                         {collectionImage && (
                                             <img
-                                                src={collectionImage}
+                                                src={resolveAvatarUrl(collectionImage) || IMG}
                                                 alt="Collection Preview"
                                                 className="w-full h-32 object-cover rounded-lg border"
                                             />
@@ -617,15 +621,17 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             <span>Status: Active</span>
                                                             <span>IBAN: {collection.iban}</span>
                                                         </div>
-                                                        {isTreasurer(collection.classId) && !isCollectionBlocked(collection) && collection.active && (
-                                                            <Button
-                                                                variant="outline"
-                                                                className="mb-2"
-                                                                onClick={() => handleEditClick(collection)}
-                                                            >
-                                                                <Pencil className="mr-2 h-4 w-4" /> Edit
-                                                            </Button>
-                                                        )}
+                                                        {isTreasurer(collection.classId) &&
+                                                            !isCollectionBlocked(collection) &&
+                                                            collection.active && (
+                                                                <Button
+                                                                    variant="outline"
+                                                                    className="mb-2"
+                                                                    onClick={() => handleEditClick(collection)}
+                                                                >
+                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                                </Button>
+                                                            )}
                                                     </CardDescription>
                                                     <div className="flex items-start justify-between w-full gap-4">
                                                         <div className="flex-1">
@@ -659,7 +665,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             </div>
                                                         </div>
                                                         <img
-                                                            src={collection.image || IMG}
+                                                            src={resolveAvatarUrl(collection.image) || IMG}
                                                             alt="Collection Image"
                                                             className="w-48 h-32 object-cover rounded-lg"
                                                         />
@@ -709,7 +715,9 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                 onClick={() => {
                                                                     if (isCollectionBlocked(collection)) return;
                                                                     setSelectedCollection(collection);
-                                                                    setPaymentAmount(collection.amountPerChild.toString());
+                                                                    setPaymentAmount(
+                                                                        collection.amountPerChild.toString(),
+                                                                    );
                                                                     setDepositType('child');
                                                                     setDepositDescription('');
                                                                     setIsPaymentDialogOpen(true);
@@ -749,23 +757,25 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                 generateCollectionPDF(
                                                                     collection,
                                                                     payments.filter(
-                                                                        (p) => p.collectionId === collection.id
+                                                                        (p) => p.collectionId === collection.id,
                                                                     ),
-                                                                    childrenInClass
+                                                                    childrenInClass,
                                                                 )
                                                             }
                                                         >
                                                             <ScrollText className="mr-2 h-4 w-4" /> Generate Report
                                                         </Button>
 
-                                                        {isTreasurer(collection.classId) && collection.active && !isCollectionBlocked(collection) && (
-                                                            <Button
-                                                                variant="destructive"
-                                                                onClick={() => setCollectionToClose(collection)}
-                                                            >
-                                                                Close Collection
-                                                            </Button>
-                                                        )}
+                                                        {isTreasurer(collection.classId) &&
+                                                            collection.active &&
+                                                            !isCollectionBlocked(collection) && (
+                                                                <Button
+                                                                    variant="destructive"
+                                                                    onClick={() => setCollectionToClose(collection)}
+                                                                >
+                                                                    Close Collection
+                                                                </Button>
+                                                            )}
                                                     </div>
 
                                                     <Tabs defaultValue="payments">
@@ -804,7 +814,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                                     </TableCell>
                                                                                     <TableCell>
                                                                                         {new Date(
-                                                                                            payment.createdAt
+                                                                                            payment.createdAt,
                                                                                         ).toLocaleDateString()}
                                                                                     </TableCell>
                                                                                 </TableRow>
@@ -820,11 +830,11 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                 const childPayments = payments.filter(
                                                                     (p) =>
                                                                         p.collectionId === collection.id &&
-                                                                        p.childId === child.id
+                                                                        p.childId === child.id,
                                                                 );
                                                                 const totalPaid = childPayments.reduce(
                                                                     (sum, p) => sum + p.amount,
-                                                                    0
+                                                                    0,
                                                                 );
                                                                 const isPaid =
                                                                     totalPaid >= collection.amountPerChild;
@@ -846,9 +856,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                                 {collection.amountPerChild.toFixed(2)}
                                                                             </p>
                                                                             <Badge
-                                                                                variant={
-                                                                                    isPaid ? 'default' : 'secondary'
-                                                                                }
+                                                                                variant={isPaid ? 'default' : 'secondary'}
                                                                                 className="mt-1"
                                                                             >
                                                                                 {isPaid ? 'Paid' : 'Pending'}
@@ -922,7 +930,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                             </div>
                                                         </div>
                                                         <img
-                                                            src={collection.image || IMG}
+                                                            src={resolveAvatarUrl(collection.image) || IMG}
                                                             alt="Collection Image"
                                                             className="w-48 h-32 object-cover rounded-lg"
                                                         />
@@ -976,9 +984,9 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                 generateCollectionPDF(
                                                                     collection,
                                                                     payments.filter(
-                                                                        (p) => p.collectionId === collection.id
+                                                                        (p) => p.collectionId === collection.id,
                                                                     ),
-                                                                    childrenInClass
+                                                                    childrenInClass,
                                                                 )
                                                             }
                                                         >
@@ -1023,7 +1031,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                                     </TableCell>
                                                                                     <TableCell>
                                                                                         {new Date(
-                                                                                            payment.createdAt
+                                                                                            payment.createdAt,
                                                                                         ).toLocaleDateString()}
                                                                                     </TableCell>
                                                                                 </TableRow>
@@ -1038,11 +1046,11 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                 const childPayments = payments.filter(
                                                                     (p) =>
                                                                         p.collectionId === collection.id &&
-                                                                        p.childId === child.id
+                                                                        p.childId === child.id,
                                                                 );
                                                                 const totalPaid = childPayments.reduce(
                                                                     (sum, p) => sum + p.amount,
-                                                                    0
+                                                                    0,
                                                                 );
                                                                 const isPaid =
                                                                     totalPaid >= collection.amountPerChild;
@@ -1064,9 +1072,7 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                                                                                 {collection.amountPerChild.toFixed(2)}
                                                                             </p>
                                                                             <Badge
-                                                                                variant={
-                                                                                    isPaid ? 'default' : 'secondary'
-                                                                                }
+                                                                                variant={isPaid ? 'default' : 'secondary'}
                                                                                 className="mt-1"
                                                                             >
                                                                                 {isPaid ? 'Paid' : 'Pending'}
