@@ -30,10 +30,17 @@ public class ParentController {
     }
 
     @PostMapping("/{id}/withdraw")
-    public Parent withdraw(@PathVariable String id, @RequestBody WithdrawRequestDTO request) {
-        System.out.println("Withdraw request received: parentId=" + id + ", amount=" + request.getAmount() + ", IBAN=" + request.getIban());
+    public Parent withdraw(
+            @PathVariable String id,
+            @RequestBody WithdrawRequestDTO request
+    ) {
+        System.out.println("Withdraw request: parentId=" + id +
+                ", amount=" + request.getAmount() +
+                ", description=" + request.getIban());
+
         return parentService.withdraw(id, request.getAmount());
     }
+
 
     @PutMapping("/me")
     public ResponseEntity<Parent> updateProfile(

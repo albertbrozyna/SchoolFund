@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Progress } from './ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import type { Collection, Parent, ClassRoom as Class, Child, Payment } from '../api/types';
+import { apiFetch } from '../api/client';
 import {
     getClasses,
     getCollectionsByClassIds,
@@ -44,9 +45,11 @@ import {resolveAvatarUrl} from "../api/image";
 
 interface CollectionsPanelProps {
     currentParent: Parent;
+    onParentUpdate: (updatedParent: Parent) => void;
 }
 
-export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
+
+export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsPanelProps) {
     const [collections, setCollections] = useState<Collection[]>([]);
     const [myClasses, setMyClasses] = useState<Class[]>([]);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
@@ -300,8 +303,10 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                 amount,
                 childId: depositType === 'child' ? childId : undefined,
                 description: depositType === 'collection' ? depositDescription : undefined,
+                paidByParentId: currentParent.id,
             });
-
+            const updatedParent = await apiFetch<Parent>("/auth/me");
+            onParentUpdate(updatedParent);
             await loadData();
 
             setSelectedChildId('');
@@ -357,8 +362,10 @@ export function CollectionsPanel({ currentParent }: CollectionsPanelProps) {
                 amount,
                 childId: withdrawType === 'child' ? withdrawalChildId : undefined,
                 description: withdrawalDescription,
+                madeByParentId: currentParent.id,
             });
-
+            const updatedParent = await apiFetch<Parent>("/auth/me");
+            onParentUpdate(updatedParent);
             await loadData();
 
             setWithdrawalChildId('');

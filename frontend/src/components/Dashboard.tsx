@@ -161,7 +161,10 @@ export function Dashboard({ currentParent, onLogout }: DashboardProps) {
                         </TabsContent>
 
                         <TabsContent value="collections">
-                            <CollectionsPanel currentParent={currentParent} />
+                            <CollectionsPanel
+                                    currentParent={parent}
+                                    onParentUpdate={setParent}
+                                />
                         </TabsContent>
 
                         <TabsContent value="deposit">
