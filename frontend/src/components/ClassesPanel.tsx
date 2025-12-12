@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
-import { Badge } from "./ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import type { ClassRoom as Class, Parent, Child, PendingApproval } from "../api/types";
+import React, {useState, useEffect} from "react";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "./ui/card";
+import {Button} from "./ui/button";
+import {Input} from "./ui/input";
+import {Label} from "./ui/label";
+import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from "./ui/dialog";
+import {Badge} from "./ui/badge";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from "./ui/tabs";
+import type {ClassRoom as Class, Parent, Child, PendingApproval} from "../api/types";
 import {
     getClasses,
     createClassRoom,
@@ -19,7 +19,7 @@ import {
     getAllParents,
     getChildById
 } from "../api";
-import { toast } from "sonner";
+import {toast} from "sonner";
 import {
     Plus,
     Copy,
@@ -29,7 +29,7 @@ import {
     LucideUsersRound,
     ScrollText,
     Trash2,
-    Lock
+    Lock, Users
 } from "lucide-react";
 import {
     AlertDialog,
@@ -41,15 +41,15 @@ import {
     AlertDialogHeader,
     AlertDialogTitle
 } from "./ui/alert-dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar.js";
-import { generateClassPDF } from "../lib/pdf-generator.js";
-import { resolveAvatarUrl } from "../api/image";
+import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar.js";
+import {generateClassPDF} from "../lib/pdf-generator.js";
+import {resolveAvatarUrl} from "../api/image";
 
 interface ClassesPanelProps {
     currentParent: Parent;
 }
 
-export function ClassesPanel({ currentParent }: ClassesPanelProps) {
+export function ClassesPanel({currentParent}: ClassesPanelProps) {
     const [classes, setClasses] = useState<Class[]>([]);
     const [myClasses, setMyClasses] = useState<Class[]>([]);
     const [children, setChildren] = useState<Child[]>([]);
@@ -68,7 +68,7 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
 
     const loadData = async () => {
         try {
-            const myClassesRes = await getClasses({ treasurerId: currentParent.id });
+            const myClassesRes = await getClasses({treasurerId: currentParent.id});
             setClasses(myClassesRes);
             setMyClasses(myClassesRes);
 
@@ -172,7 +172,7 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
                 <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                     <DialogTrigger asChild>
                         <Button>
-                            <Plus className="w-4 h-4 mr-2" /> Create Class
+                            <Plus className="w-4 h-4 mr-2"/> Create Class
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
@@ -181,7 +181,7 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
                         </DialogHeader>
                         <form onSubmit={handleCreateClass} className="space-y-4">
                             <Label>Class name</Label>
-                            <Input value={className} onChange={(e) => setClassName(e.target.value)} />
+                            <Input value={className} onChange={(e) => setClassName(e.target.value)}/>
                             <Button type="submit">Create</Button>
                         </form>
                     </DialogContent>
@@ -192,56 +192,57 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
                 <TabsList className="grid grid-cols-2 w-full">
                     <TabsTrigger value="my-classes">My Classes ({myClasses.length})</TabsTrigger>
 
-                    {pendingApprovals.length > 0 && (
-                        <TabsTrigger value="approvals">
-                            Pending Approvals ({pendingApprovals.length})
-                        </TabsTrigger>
-                    )}
+                    <TabsTrigger value="approvals">
+                        Pending Approvals ({pendingApprovals.length})
+                    </TabsTrigger>
+
                 </TabsList>
 
                 {/* ---------- MY CLASSES ---------- */}
                 <TabsContent value="my-classes">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {myClasses.map((classData) => {
-                            const isBlocked = classData.isBlocked;
 
-                            return (
-                                <Card key={classData.id}>
-                                    <CardHeader className="flex justify-between">
-                                        <div className="flex gap-2 items-center">
-                                            <CardTitle>{classData.name}</CardTitle>
+                    {myClasses.length === 0 ? (
+                        <Card>
+                            <CardContent className="flex flex-col items-center justify-center py-12">
+                                <Users className="w-12 h-12 text-muted-foreground mb-4"/>
+                                <p className="text-muted-foreground text-center">
+                                    No classes created yet. Create your first class to become a treasurer.
+                                </p>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {myClasses.map((classData) => {
+                                const isBlocked = classData.isBlocked;
 
-                                            {isBlocked && (
-                                                <Badge variant="destructive" className="gap-1">
-                                                    <Lock className="w-3 h-3" /> Blocked
-                                                </Badge>
-                                            )}
-
-                                            <Badge variant="secondary" className="gap-1">
-                                                <Crown className="w-3 h-3" /> Treasurer
-                                            </Badge>
-                                        </div>
-
-                                        {/* DELETE BUTTON HIDDEN WHEN BLOCKED */}
-                                        {!isBlocked && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() => setClassToDelete(classData)}
+                                return (
+                                    <Card key={classData.id}>
+                                        <CardHeader className="flex justify-between">
+                                            <div className="flex-1">
+                                                <div className="flex gap-2 items-center">
+                                                    <CardTitle className="font-medium">{classData.name}</CardTitle>
+                                                    <Badge variant="secondary" className="gap-2 py-0 m-0">
+                                                        <Crown className="w-3 h-3" />
+                                                        Treasurer
+                                                    </Badge>
+                                                </div>
+                                                <CardDescription className="mt-1">
+                                                    {getClassStudentCount(classData.id)} student(s)
+                                                </CardDescription>
+                                            </div>
+                                            <Button variant='ghost'
+                                                    size="icon"
+                                                    className="text-destructive hover:text-destructive"
+                                                    onClick={() => setClassToDelete(classData)}
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </Button>
-                                        )}
-                                    </CardHeader>
-
-                                    <CardContent className="space-y-3">
-                                        <div className="flex items-center gap-2">
-                                            <code className="flex-1 bg-muted px-3 py-2 rounded">
-                                                {classData.code}
-                                            </code>
-
-                                            {/* COPY DISABLED WHEN BLOCKED */}
-                                            {!isBlocked && (
+                                        </CardHeader>
+                                        <CardContent className="space-y-3">
+                                            <div className="flex items-center gap-2">
+                                                <code className="flex-1 bg-muted px-3 py-2 rounded">
+                                                    {classData.code}
+                                                </code>
                                                 <Button
                                                     variant="outline"
                                                     size="icon"
@@ -253,78 +254,88 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
                                                         <Copy className="w-4 h-4" />
                                                     )}
                                                 </Button>
-                                            )}
-                                        </div>
+                                            </div>
+                                            <p className="text-sm text-muted-foreground">
+                                                Share this code with parents to join
+                                            </p>
+                                            <div className="flex justify-between gap-10">
+                                                <Button
+                                                    className="font-normal flex-1"
+                                                    onClick={() => setSelectedClassForMembers(classData)}
+                                                >
+                                                    <LucideUsersRound className="mr-2 h-4 w-4" />
+                                                    Show members
+                                                </Button>
 
-                                        <div className="flex gap-2">
-                                            {/* MEMBERS ALWAYS WORK */}
-                                            <Button
-                                                className="flex-1"
-                                                onClick={() => setSelectedClassForMembers(classData)}
-                                            >
-                                                <LucideUsersRound className="w-4 h-4 mr-2" />
-                                                Members
-                                            </Button>
-
-                                            {/* REPORT ALWAYS WORKS */}
-                                            <Button
-                                                className="flex-1"
-                                                onClick={() => generateClassPDF(classData)}
-                                            >
-                                                <ScrollText className="w-4 h-4 mr-2" />
-                                                Report
-                                            </Button>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            );
-                        })}
-                    </div>
+                                                {/* REPORT ALWAYS WORKS */}
+                                                <Button
+                                                    className="flex-1"
+                                                    onClick={() => generateClassPDF(classData)}
+                                                >
+                                                    <ScrollText className="w-4 h-4 mr-2"/>
+                                                    Generate Report
+                                                </Button>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })}
+                        </div>
+                    )}
                 </TabsContent>
 
                 {/* ---------- APPROVALS ---------- */}
-                {pendingApprovals.length > 0 && (
+
                     <TabsContent value="approvals" className="space-y-3">
-                        {pendingApprovals.map((approval) => {
-                            const classData = classes.find((c) => c.id === approval.classId);
-                            const isBlocked = classData?.isBlocked;
+                        {pendingApprovals.length > 0 ? (
+                            pendingApprovals.map((approval) => {
+                                const classData = classes.find((c) => c.id === approval.classId);
+                                const isBlocked = classData?.isBlocked;
 
-                            return (
-                                <Card key={approval.id}>
-                                    <CardContent className="flex justify-between items-center py-4">
-                                        <div>
-                                            <p className="font-medium">
-                                                {getChildName(approval.childId)}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                Parent: {getChildParentName(approval.childId)} • Class:{" "}
-                                                {classData?.name}
-                                            </p>
-                                        </div>
-
-                                        {!isBlocked && (
-                                            <div className="flex gap-2">
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => handleApproval(approval, false)}
-                                                >
-                                                    <X className="w-4 h-4 mr-1" /> Reject
-                                                </Button>
-                                                <Button
-                                                    size="sm"
-                                                    onClick={() => handleApproval(approval, true)}
-                                                >
-                                                    <Check className="w-4 h-4 mr-1" /> Approve
-                                                </Button>
+                                return (
+                                    <Card key={approval.id}>
+                                        <CardContent className="flex justify-between items-center py-4">
+                                            <div>
+                                                <p className="font-medium">
+                                                    {getChildName(approval.childId)}
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    Parent: {getChildParentName(approval.childId)} • Class:{" "}
+                                                    {classData?.name}
+                                                </p>
                                             </div>
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            );
-                        })}
+
+                                            {!isBlocked && (
+                                                <div className="flex gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => handleApproval(approval, false)}
+                                                    >
+                                                        <X className="w-4 h-4 mr-1"/> Reject
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() => handleApproval(approval, true)}
+                                                    >
+                                                        <Check className="w-4 h-4 mr-1"/> Approve
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })) : (
+                            <Card>
+                                <CardContent className="flex flex-col items-center justify-center py-12">
+                                    <Check className="w-12 h-12 text-muted-foreground mb-4"/>
+                                    <p className="text-muted-foreground text-center">
+                                        No pending approvals
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        )}
                     </TabsContent>
-                )}
             </Tabs>
 
             {/* ------- DELETE CLASS DIALOG ------- */}
@@ -406,7 +417,7 @@ export function ClassesPanel({ currentParent }: ClassesPanelProps) {
                                             size="icon"
                                             onClick={() => setChildToKick(child)}
                                         >
-                                            <Trash2 className="w-4 h-4" />
+                                            <Trash2 className="w-4 h-4"/>
                                         </Button>
                                     )}
                                 </div>

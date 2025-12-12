@@ -619,6 +619,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
                                         const paymentHistory = getPaymentHistory(collection.id);
+                                        const attachments = [];
 
                                         return (
                                             <Card key={collection.id}>
@@ -786,9 +787,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                     </div>
 
                                                     <Tabs defaultValue="payments">
-                                                        <TabsList className="grid w-full grid-cols-2">
+                                                        <TabsList className="grid w-full grid-cols-3 gap-1">
                                                             <TabsTrigger value="payments">Payment History</TabsTrigger>
                                                             <TabsTrigger value="children">Children Status</TabsTrigger>
+                                                            <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
 
                                                         <TabsContent value="payments" className="space-y-4">
@@ -873,6 +875,40 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 );
                                                             })}
                                                         </TabsContent>
+                                                        <TabsContent value="attachments" className="space-y-4">
+                                                            {attachments.length === 0 ? (
+                                                                <p className="text-center text-muted-foreground py-8">
+                                                                    No attachments added yet.
+                                                                </p>
+                                                            ) : (
+                                                                <div className="border rounded-lg overflow-hidden">
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>Attachment</TableHead>
+                                                                                <TableHead>Size</TableHead>
+                                                                                <TableHead>Download</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            {attachments.map((payment) => (
+                                                                                <TableRow key={payment.id}>
+                                                                                    <TableCell>
+                                                                                        {"Attachment Name"}
+                                                                                    </TableCell>
+                                                                                    <TableCell>
+                                                                                        {"Attachment Size"}
+                                                                                    </TableCell>
+                                                                                    <TableCell>
+                                                                                        <LucideDownload></LucideDownload>
+                                                                                    </TableCell>
+                                                                                </TableRow>
+                                                                            ))}
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            )}
+                                                        </TabsContent>
                                                     </Tabs>
                                                 </CardContent>
                                             </Card>
@@ -901,6 +937,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
                                         const paymentHistory = getPaymentHistory(collection.id);
+                                        const attachments = [];
 
                                         return (
                                             <Card key={collection.id}>
@@ -1002,11 +1039,12 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                     </div>
 
                                                     <Tabs defaultValue="payments">
-                                                        <TabsList className="grid w-full grid-cols-2">
+                                                        <TabsList className="grid w-full grid-cols-3 gap-1">
                                                             <TabsTrigger value="payments">Payment History</TabsTrigger>
                                                             <TabsTrigger value="children">
                                                                 Children Status
                                                             </TabsTrigger>
+                                                            <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
                                                             {paymentHistory.length === 0 ? (
@@ -1088,6 +1126,40 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                     </div>
                                                                 );
                                                             })}
+                                                        </TabsContent>
+                                                        <TabsContent value="attachments" className="space-y-4">
+                                                            {attachments.length === 0 ? (
+                                                                <p className="text-center text-muted-foreground py-8">
+                                                                    No attachments found
+                                                                </p>
+                                                            ) : (
+                                                                <div className="border rounded-lg overflow-hidden">
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>Attachment</TableHead>
+                                                                                <TableHead>Size</TableHead>
+                                                                                <TableHead>Download</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            {attachments.map((payment) => (
+                                                                                <TableRow key={payment.id}>
+                                                                                    <TableCell>
+                                                                                        {"Attachment Name"}
+                                                                                    </TableCell>
+                                                                                    <TableCell>
+                                                                                        {"Attachment Size"}
+                                                                                    </TableCell>
+                                                                                    <TableCell>
+                                                                                        <LucideDownload></LucideDownload>
+                                                                                    </TableCell>
+                                                                                </TableRow>
+                                                                            ))}
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            )}
                                                         </TabsContent>
                                                     </Tabs>
                                                 </CardContent>
