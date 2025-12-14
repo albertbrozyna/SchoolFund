@@ -12,16 +12,19 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
-    private final PaymentRepository repo;
+    private final PaymentRepository depoRepo;
+    private final WithdrawalRepository withRepo;
 
     @Override
-    public List<Payment> getAll() {
-        return repo.findAll();
+    public List getAll() {
+        List list = withRepo.findAll();
+        list.addAll(depoRepo.findAll());
+        return list;
     }
 
     @Override
     public Payment save(Payment p) {
-        return repo.save(p);
+        return depoRepo.save(p);
     }
 
     @Override
@@ -30,11 +33,14 @@ public class PaymentServiceImpl implements PaymentService {
             p.setId(UUID.randomUUID().toString());
 
         p.setCreatedAt(LocalDateTime.now());
-        return repo.save(p);
+        return depoRepo.save(p);
     }
 
     @Override
-    public List<Payment> getPaymentsForCollection(String collectionId) {
-        return repo.findByCollectionId(collectionId);
+    public List getPaymentsForCollection(String collectionId) {
+        List list = withRepo.findByCollectionId(collectionId);
+        list.addAll(depoRepo.findByCollectionId(collectionId));
+        return list;
+
     }
 }

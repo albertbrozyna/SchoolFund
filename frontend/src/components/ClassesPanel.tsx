@@ -178,11 +178,14 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>Create class</DialogTitle>
+                            <DialogDescription>
+                                Create a class and become its treasurer
+                            </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={handleCreateClass} className="space-y-4">
                             <Label>Class name</Label>
-                            <Input value={className} onChange={(e) => setClassName(e.target.value)}/>
-                            <Button type="submit">Create</Button>
+                            <Input placeholder="e.g., Grade 3A, Class 2023" value={className} onChange={(e) => setClassName(e.target.value)}/>
+                            <Button type="submit">Create Class</Button>
                         </form>
                     </DialogContent>
                 </Dialog>
@@ -221,6 +224,11 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                             <div className="flex-1">
                                                 <div className="flex gap-2 items-center">
                                                     <CardTitle className="font-medium">{classData.name}</CardTitle>
+                                                    {isBlocked && (
+                                                        <Badge variant="destructive" className="gap-1">
+                                                            <Lock className="w-3 h-3" /> Blocked
+                                                        </Badge>
+                                                    )}
                                                     <Badge variant="secondary" className="gap-2 py-0 m-0">
                                                         <Crown className="w-3 h-3" />
                                                         Treasurer
@@ -230,13 +238,15 @@ export function ClassesPanel({currentParent}: ClassesPanelProps) {
                                                     {getClassStudentCount(classData.id)} student(s)
                                                 </CardDescription>
                                             </div>
-                                            <Button variant='ghost'
+                                            {!isBlocked && (
+                                                <Button
+                                                    variant="ghost"
                                                     size="icon"
-                                                    className="text-destructive hover:text-destructive"
                                                     onClick={() => setClassToDelete(classData)}
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </Button>
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </Button>
+                                            )}
                                         </CardHeader>
                                         <CardContent className="space-y-3">
                                             <div className="flex items-center gap-2">

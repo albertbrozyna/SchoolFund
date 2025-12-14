@@ -105,7 +105,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
 
     const loadData = async () => {
         try {
-            const classesRes = await getClasses({ onlyActive: true });
+            const classesRes = await getClasses();
 
             const treasurerClasses = classesRes.filter((c) => c.treasurerId === currentParent.id);
             setMyClasses(treasurerClasses);
@@ -397,7 +397,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     };
 
     const getClassName = (classId: string) => {
-        return allClasses.find((c) => c.id === classId)?.name || 'Unknown Class';
+        return allClasses.find((c) => c.id === classId)?.name || 'Class Deleted';
     };
 
     const getChildName = (childId?: string) => {
@@ -417,7 +417,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         const totalChildren = classChildren.length;
         const totalExpected = totalChildren * collection.amountPerChild;
 
-        const collectionPayments = payments.filter((p) => p.collectionId === collection.id);
+        const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
+
+
+
         const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
         const collectionWithdrawals = withdrawals.filter((w) => w.collectionId === collection.id);
@@ -799,37 +802,52 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                     No payments yet
                                                                 </p>
                                                             ) : (
-                                                                <div className="border rounded-lg overflow-hidden">
-                                                                    <Table>
-                                                                        <TableHeader>
-                                                                            <TableRow>
-                                                                                <TableHead>Child</TableHead>
-                                                                                <TableHead>Paid By</TableHead>
-                                                                                <TableHead>Amount</TableHead>
-                                                                                <TableHead>Date</TableHead>
-                                                                            </TableRow>
-                                                                        </TableHeader>
-                                                                        <TableBody>
-                                                                            {paymentHistory.map((payment) => (
-                                                                                <TableRow key={payment.id}>
-                                                                                    <TableCell>
-                                                                                        {getChildName(payment.childId)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {getParentName(payment.paidByParentId)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        ${payment.amount.toFixed(2)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {new Date(
-                                                                                            payment.createdAt,
-                                                                                        ).toLocaleDateString()}
-                                                                                    </TableCell>
-                                                                                </TableRow>
-                                                                            ))}
-                                                                        </TableBody>
-                                                                    </Table>
+                                                                <div className="space-y-4 border rounded-lg p-4">
+                                                                    {paymentHistory
+                                                                        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                                                                        .map((payment) => {
+                                                                            const isDeposit = !payment.madeByParentId;
+                                                                            const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
+                                                                            const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
+                                                                            const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
+
+                                                                           return (
+                                                                                <div
+                                                                                    key={payment.id}
+                                                                                    className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
+                                                                                >
+                                                                                    <div className="flex flex-col pr-4">
+                                                                                       <p className="text-sm text-muted-foreground">
+                                                                                            {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                        </p>
+                                                                                        <p className="mt-1">
+                                                                                            <span className="font-semibold">{parentName}</span>
+                                                                                            {isDeposit
+                                                                                                ? ` deposited funds `
+                                                                                                : ` withdrew funds `
+                                                                                            }
+                                                                                            {payment.childId ? (
+                                                                                                <>
+                                                                                                    for <span className="font-semibold">{getChildName(payment.childId)}</span>
+                                                                                                </>
+                                                                                            ) : (
+                                                                                                `from the general fund`
+                                                                                            )}
+                                                                                        </p>
+
+                                                                                        {payment.description && (
+                                                                                            <p className="text-xs text-gray-500 mt-1 italic">
+                                                                                                "{payment.description}"
+                                                                                            </p>
+                                                                                        )}
+                                                                                    </div>
+
+                                                                                    <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
+                                                                                        {amountText}
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })}
                                                                 </div>
                                                             )}
                                                         </TabsContent>
@@ -963,7 +981,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 )}
                                                             </div>
                                                             <CardDescription className="flex text-base">
-                                                                Class: {getClassName(collection.classId)}
+                                                                Class: {getClassName(collection.classId) == "Unknown Class" ? "Class deleted" : getClassName(collection.classId)}
                                                             </CardDescription>
                                                             <div className="flex justify-between">
                                                                 {collection.description && (
@@ -1047,44 +1065,51 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
-                                                            {paymentHistory.length === 0 ? (
-                                                                <p className="text-center text-muted-foreground py-8">
-                                                                    No payments yet
-                                                                </p>
-                                                            ) : (
-                                                                <div className="border rounded-lg overflow-hidden">
-                                                                    <Table>
-                                                                        <TableHeader>
-                                                                            <TableRow>
-                                                                                <TableHead>Child</TableHead>
-                                                                                <TableHead>Paid By</TableHead>
-                                                                                <TableHead>Amount</TableHead>
-                                                                                <TableHead>Date</TableHead>
-                                                                            </TableRow>
-                                                                        </TableHeader>
-                                                                        <TableBody>
-                                                                            {paymentHistory.map((payment) => (
-                                                                                <TableRow key={payment.id}>
-                                                                                    <TableCell>
-                                                                                        {getChildName(payment.childId)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {getParentName(payment.paidByParentId)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        ${payment.amount.toFixed(2)}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {new Date(
-                                                                                            payment.createdAt,
-                                                                                        ).toLocaleDateString()}
-                                                                                    </TableCell>
-                                                                                </TableRow>
-                                                                            ))}
-                                                                        </TableBody>
-                                                                    </Table>
-                                                                </div>
-                                                            )}
+                                                            {paymentHistory
+                                                                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                                                                .map((payment) => {
+                                                                    const isDeposit = !payment.madeByParentId;
+                                                                    const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
+                                                                    const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
+                                                                    const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
+
+                                                                    return (
+                                                                        <div
+                                                                            key={payment.id}
+                                                                            className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
+                                                                        >
+                                                                            <div className="flex flex-col pr-4">
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                </p>
+                                                                                <p className="mt-1">
+                                                                                    <span className="font-semibold">{parentName}</span>
+                                                                                    {isDeposit
+                                                                                        ? ` deposited funds `
+                                                                                        : ` withdrew funds `
+                                                                                    }
+                                                                                    {payment.childId ? (
+                                                                                        <>
+                                                                                            for <span className="font-semibold">{getChildName(payment.childId)}</span>
+                                                                                        </>
+                                                                                    ) : (
+                                                                                        `from the general fund`
+                                                                                    )}
+                                                                                </p>
+
+                                                                                {payment.description && (
+                                                                                    <p className="text-xs text-gray-500 mt-1 italic">
+                                                                                        "{payment.description}"
+                                                                                    </p>
+                                                                                )}
+                                                                            </div>
+
+                                                                            <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
+                                                                                {amountText}
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })}
                                                         </TabsContent>
                                                         <TabsContent value="children" className="space-y-3">
                                                             {childrenInClass.map((child) => {
