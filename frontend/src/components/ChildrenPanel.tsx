@@ -63,7 +63,10 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
     const [childToCancel, setChildToCancel] = useState<Child | null>(null);
     const [childToEdit, setChildToEdit] = useState<Child | null>(null);
     const [withdrawChildFromClass, setWithdrawChildFromClass] = useState<Child | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    
+    // POPRAWKA: Dwa osobne refy dla dwóch różnych inputów
+    const addFileInputRef = useRef<HTMLInputElement>(null);
+    const editFileInputRef = useRef<HTMLInputElement>(null);
 
     const [childFirstName, setChildFirstName] = useState('');
     const [childLastName, setChildLastName] = useState('');
@@ -84,13 +87,16 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             setChildLastName(lastNameParts.join(' ') || '');
             setDateOfBirth(childToEdit.dateOfBirth || '');
 
-            setUploadedPhoto(childToEdit.avatar && !AVATAR_OPTIONS.includes(childToEdit.avatar) ? childToEdit.avatar : null);
+            const isCustomPhoto = childToEdit.avatar && !AVATAR_OPTIONS.includes(childToEdit.avatar);
+            
+            setUploadedPhoto(isCustomPhoto ? childToEdit.avatar : null);
             setSelectedAvatar(
-                AVATAR_OPTIONS.includes(childToEdit.avatar ?? '')
-                    ? (childToEdit.avatar as string)
+                !isCustomPhoto && childToEdit.avatar 
+                    ? childToEdit.avatar 
                     : AVATAR_OPTIONS[0]
             );
         } else {
+            // Ten else jest ważny, ale resetowanie lepiej robić przy zamykaniu dialogu
             setChildFirstName('');
             setChildLastName('');
             setDateOfBirth('');
@@ -141,11 +147,13 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             });
 
             await loadData();
+            // Resetowanie formularza
             setChildFirstName('');
             setChildLastName('');
             setSelectedAvatar(AVATAR_OPTIONS[0]);
             setDateOfBirth('');
             setUploadedPhoto(null);
+            
             setIsAddDialogOpen(false);
             toast.success('Child added successfully!');
         } catch (err: any) {
@@ -241,7 +249,20 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                     <h2>My Children</h2>
                     <p className="text-muted-foreground">Manage your children and assign them to classes</p>
                 </div>
-                <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                <Dialog 
+                    open={isAddDialogOpen} 
+                    onOpenChange={(open) => {
+                        setIsAddDialogOpen(open);
+                        // Reset formularza przy zamknięciu
+                        if (!open) {
+                            setChildFirstName('');
+                            setChildLastName('');
+                            setUploadedPhoto(null);
+                            setSelectedAvatar(AVATAR_OPTIONS[0]);
+                            setDateOfBirth('');
+                        }
+                    }}
+                >
                     <DialogTrigger asChild>
                         <Button>
                             <Plus className="w-4 h-4 mr-2"/>
@@ -285,6 +306,8 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                     onChange={(e) => setDateOfBirth(e.target.value)}
                                 />
                             </div>
+                            
+                            {/* SEKCJIA ZDJĘCIA DLA DODAWANIA */}
                             <div className="space-y-2">
                                 <Label>Profile Picture</Label>
                                 <div className="flex flex-col gap-3">
@@ -297,23 +320,41 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                         </div>
                                     )}
                                     <input
-                                        ref={fileInputRef}
+                                        ref={addFileInputRef} // POPRAWKA: Używamy addFileInputRef
                                         type="file"
                                         accept="image/*"
                                         onChange={handlePhotoUpload}
                                         className="hidden"
                                     />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="w-full"
-                                    >
-                                        <Upload className="w-4 h-4 mr-2"/>
-                                        {uploadedPhoto ? 'Change Photo' : 'Upload Photo'}
-                                    </Button>
+                                    <div className="flex gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => addFileInputRef.current?.click()} // POPRAWKA
+                                            className="w-full flex-1"
+                                        >
+                                            <Upload className="w-4 h-4 mr-2"/>
+                                            {uploadedPhoto ? 'Change Photo' : 'Upload Photo'}
+                                        </Button>
+                                        {uploadedPhoto && (
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                size="icon"
+                                                onClick={() => {
+                                                    setUploadedPhoto(null);
+                                                    if (addFileInputRef.current) addFileInputRef.current.value = ''; // POPRAWKA
+                                                }}
+                                                title="Remove photo"
+                                            >
+                                                <Trash2 className="w-4 h-4"/>
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
+
+                            {/* Pokaż wybór avatarów TYLKO gdy nie ma wgranego zdjęcia */}
                             {!uploadedPhoto && (
                                 <div className="space-y-2">
                                     <Label>Or Choose Avatar</Label>
@@ -423,32 +464,24 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                     <div>
                                         <Badge variant="default" className="w-full justify-center cursor-pointer" onClick={async () => {
                                             try {
-                                                const parent = currentParent;
-
                                                 const classData = classes.find(c => c.id === child.classId) || null;
-
                                                 if (!classData) {
                                                     toast.error("This child is not assigned to any class.");
                                                     return;
                                                 }
-
                                                 const collections = await getCollectionsByClassIds([classData.id]);
-
                                                 let payments: Payment[] = [];
-
                                                 for (const col of collections) {
                                                     const colPayments = await getPaymentsForCollection(col.id);
                                                     payments.push(...colPayments.filter(p => p.childId === child.id));
                                                 }
-
                                                 generateChildPDF(
                                                     child,
-                                                    parent,
+                                                    currentParent,
                                                     classData,
                                                     collections,
                                                     payments
                                                 );
-
                                             } catch (err: any) {
                                                 toast.error(err.message || "Failed to generate report");
                                             }
@@ -571,35 +604,62 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                 onChange={(e) => setDateOfBirth(e.target.value)}
                             />
                         </div>
+                        
+                        {/* SEKCJIA ZDJĘCIA DLA EDYCJI */}
                         <div className="space-y-2">
                             <Label>Profile Picture</Label>
                             <div className="flex flex-col gap-3">
                                 {uploadedPhoto && (
-                                    <div className="flex justify-center">
-                                        <Avatar className="w-24 h-24">
-                                            <AvatarImage src={resolveAvatarUrl(uploadedPhoto || childToEdit?.avatar)}/>
-                                            <AvatarFallback>Photo</AvatarFallback>
-                                        </Avatar>
-                                    </div>
+                                   <div className="flex justify-center">
+                                    <Avatar className="w-24 h-24">
+                                        <AvatarImage 
+                                            src={
+                                                uploadedPhoto?.startsWith('data:') 
+                                                ? uploadedPhoto 
+                                                : resolveAvatarUrl(uploadedPhoto)
+                                            } 
+                                        />
+                                        {/* ▲▲▲ KONIEC ZMIANY ▲▲▲ */}
+                                        <AvatarFallback>Photo</AvatarFallback>
+                                    </Avatar>
+                                </div>
                                 )}
                                 <input
-                                    ref={fileInputRef}
+                                    ref={editFileInputRef} // POPRAWKA: Używamy editFileInputRef
                                     type="file"
                                     accept="image/*"
                                     onChange={handlePhotoUpload}
                                     className="hidden"
                                 />
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => fileInputRef.current?.click()}
-                                    className="w-full"
-                                >
-                                    <Upload className="w-4 h-4 mr-2"/>
-                                    {uploadedPhoto ? 'Change Photo' : 'Upload Photo'}
-                                </Button>
+                                <div className="flex gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => editFileInputRef.current?.click()} // POPRAWKA
+                                        className="w-full flex-1"
+                                    >
+                                        <Upload className="w-4 h-4 mr-2"/>
+                                        {uploadedPhoto ? 'Change Photo' : 'Upload Photo'}
+                                    </Button>
+                                    {uploadedPhoto && (
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            size="icon"
+                                            onClick={() => {
+                                                setUploadedPhoto(null);
+                                                if (editFileInputRef.current) editFileInputRef.current.value = ''; // POPRAWKA
+                                            }}
+                                            title="Remove photo"
+                                        >
+                                            <Trash2 className="w-4 h-4"/>
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
                         </div>
+
+                        {/* Pokaż wybór avatarów TYLKO gdy nie ma wgranego zdjęcia */}
                         {!uploadedPhoto && (
                             <div className="space-y-2">
                                 <Label>Or Choose Avatar</Label>
