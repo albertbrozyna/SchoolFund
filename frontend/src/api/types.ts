@@ -61,6 +61,7 @@ export interface Payment {
     childId?: string;
     description?: string;
     paidByParentId: string;
+    madeByParentId: string;
     amount: number;
     createdAt: string;
 }

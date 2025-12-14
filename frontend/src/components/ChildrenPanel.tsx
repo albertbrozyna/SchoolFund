@@ -109,7 +109,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
         try {
             const [childrenRes, classesRes] = await Promise.all([
                 getMyChildren(currentParent.id),
-                getClasses({ onlyActive: true }),
+                getClasses(),
             ]);
 
             setChildren(childrenRes);

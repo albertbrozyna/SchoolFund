@@ -1,6 +1,7 @@
 package org.app.springapp.service.impl;
 
 import org.app.springapp.entity.*;
+import org.app.springapp.entity.Collection;
 import org.app.springapp.exception.NotFoundException;
 import org.app.springapp.repository.*;
 import org.app.springapp.service.*;
@@ -13,8 +14,11 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ClassRoomServiceImpl implements ClassRoomService {
     private final ClassRoomRepository classRepo;
+    private final CollectionRepository collectionRepo;
     private final PendingApprovalRepository approvalRepo;
     private final ChildRepository childRepo;
+    private final ChildService childService;
+    private final CollectionService collectionService;
 
     @Override
     public List<ClassRoom> getAll() {
@@ -34,6 +38,17 @@ public class ClassRoomServiceImpl implements ClassRoomService {
 
     @Override
     public void delete(String id) {
+        List<Child> childList = childRepo.findByClassIdAndApprovedIsTrue(id);
+        for (Child child : childList){
+            String childId = child.getId();
+            childService.withdrawFromClass(childId);
+        }
+
+        List<Collection> collectionList = collectionRepo.findByClassId(id);
+        for (Collection collection : collectionList){
+            collectionService.delete(collection.getId());
+        }
+
         classRepo.deleteById(id);
     }
 
