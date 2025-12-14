@@ -5,6 +5,7 @@ import {Tabs, TabsContent, TabsList, TabsTrigger} from './ui/tabs';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from './ui/table';
 import {Badge} from './ui/badge';
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from './ui/dialog';
+import {Input} from './ui/input'; 
 import {Label} from './ui/label';
 import {Textarea} from './ui/textarea';
 import type { Parent, ClassRoom as Class, Collection, Child } from '../api/types';
@@ -23,7 +24,8 @@ import {
     getPaymentsForCollection, deleteChild, sendMessage,
 } from '../api';
 import {toast} from 'sonner';
-import {Shield, Ban, CheckCircle, FileText, MessageSquare, Users, Briefcase, Wallet, Trash2} from 'lucide-react';
+// Dodano ikonę Search do importów
+import {Shield, Ban, CheckCircle, FileText, MessageSquare, Users, Briefcase, Wallet, Trash2, Search} from 'lucide-react';
 import {generateClassPDF, generateCollectionPDF} from '../lib/pdf-generator';
 import {
     AlertDialog,
@@ -48,6 +50,9 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
     const [deleteUser, setDeleteUser] = useState<Child | Parent | null>(null);
     const [deleteClass, setDeleteClass] = useState<Class | null>(null);
     const [deleteCollection, setDeleteCollection] = useState<Collection | null>(null);
+    
+    // --- NOWY STAN DLA WYSZUKIWARKI ---
+    const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
         loadData();
@@ -74,9 +79,42 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
         }
     };
 
+    // --- FUNKCJE POMOCNICZE ---
+    const getParentName = (parentId: string) => {
+        return parents.find(p => p.id === parentId)?.name || 'Unknown';
+    };
+
+    const getClassName = (classId: string) => {
+        return classes.find(c => c.id === classId)?.name || 'Unknown';
+    };
+
+    // --- LOGIKA FILTROWANIA ---
+    const filteredParents = parents.filter(p => {
+        if (p.isAdmin) return false;
+        const query = searchQuery.toLowerCase();
+        // Szukamy po nazwie rodzica, emailu LUB nazwie jego dziecka
+        const matchesParent = p.name.toLowerCase().includes(query) || p.email.toLowerCase().includes(query);
+        const pChildren = children.filter(c => c.parentId === p.id);
+        const matchesChild = pChildren.some(c => c.name.toLowerCase().includes(query));
+        
+        return matchesParent || matchesChild;
+    });
+
+    const filteredClasses = classes.filter(c => {
+        const query = searchQuery.toLowerCase();
+        const treasurerName = getParentName(c.treasurerId).toLowerCase();
+        return c.name.toLowerCase().includes(query) || c.code.toLowerCase().includes(query) || treasurerName.includes(query);
+    });
+
+    const filteredCollections = collections.filter(c => {
+        const query = searchQuery.toLowerCase();
+        const className = getClassName(c.classId).toLowerCase();
+        return c.name.toLowerCase().includes(query) || className.includes(query);
+    });
+
+    // --- LOGIKA USUWANIA I BLOKOWANIA (BEZ ZMIAN) ---
     const handleDeleteUser = async () => {
         if (deleteUser == null) return;
-
         try {
             if ('parentId' in deleteUser) {
                 await deleteChild(deleteUser.id);
@@ -144,23 +182,19 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
 
     const handleContactTreasurer = async (e: React.FormEvent) => {
         e.preventDefault();
-
         if (!selectedTreasurerId || !messageText.trim()) {
             toast.error('Please select a treasurer and enter a message');
             return;
         }
-
         try {
             await sendMessage({
                 fromParentId: currentParent.id,
                 toParentId: selectedTreasurerId,
                 content: `[ADMIN MESSAGE] ${messageText}`,
             });
-
             setMessageText('');
             setSelectedTreasurerId('');
             setIsContactDialogOpen(false);
-
             toast.success('Message sent to treasurer');
         } catch (err: any) {
             toast.error(err.message || 'Failed to send message');
@@ -170,14 +204,6 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
     const getTreasurers = () => {
         const treasurerIds = new Set(classes.map(c => c.treasurerId));
         return parents.filter(p => treasurerIds.has(p.id));
-    };
-
-    const getParentName = (parentId: string) => {
-        return parents.find(p => p.id === parentId)?.name || 'Unknown';
-    };
-
-    const getClassName = (classId: string) => {
-        return classes.find(c => c.id === classId)?.name || 'Unknown';
     };
 
     const treasurers = getTreasurers();
@@ -241,12 +267,25 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
             </div>
 
             <Tabs defaultValue="users">
-                <TabsList className="grid w-full grid-cols-4">
-                    <TabsTrigger value="users">Users</TabsTrigger>
-                    <TabsTrigger value="treasurers">Treasurers</TabsTrigger>
-                    <TabsTrigger value="collections">Collections</TabsTrigger>
-                    <TabsTrigger value="reports">Reports</TabsTrigger>
-                </TabsList>
+                <div className="flex flex-col gap-4">
+                    <TabsList className="grid w-full grid-cols-4">
+                        <TabsTrigger value="users">Users</TabsTrigger>
+                        <TabsTrigger value="treasurers">Treasurers</TabsTrigger>
+                        <TabsTrigger value="collections">Collections</TabsTrigger>
+                        <TabsTrigger value="reports">Reports</TabsTrigger>
+                    </TabsList>
+
+                    {/* --- WYSZUKIWARKA --- */}
+                    <div className="relative">
+                        <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search users, classes, collections or files..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="pl-8"
+                        />
+                    </div>
+                </div>
 
                 <TabsContent value="users" className="space-y-4">
                     <Card>
@@ -267,9 +306,17 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {parents.filter((p)=>!p.isAdmin).map((parent) => (
-                                            <Fragment>
-                                                <TableRow key={parent.id}>
+                                        {filteredParents.length === 0 && (
+                                            <TableRow>
+                                                <TableCell colSpan={5} className="text-center py-4">
+                                                    No users found
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {/* UŻYWAMY filteredParents ZAMIAST parents */}
+                                        {filteredParents.map((parent) => (
+                                            <Fragment key={parent.id}>
+                                                <TableRow>
                                                     <TableCell>{parent.name}</TableCell>
                                                     <TableCell>{parent.email}</TableCell>
                                                     <TableCell>${parent.balance.toFixed(2)}</TableCell>
@@ -305,12 +352,18 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                     </TableCell>
                                                 </TableRow>
 
-                                                {children.filter((c) => c.parentId == parent.id).map((child) => (
-                                                    <TableRow>
+                                                {children.filter((c) => c.parentId === parent.id).map((child) => (
+                                                    <TableRow key={child.id}>
                                                         <TableCell><span
                                                             className="font-medium">Child:</span> {child.name}
                                                         </TableCell>
-                                                        <TableCell></TableCell>
+                                                        <TableCell>
+                                                          {child.classId && (
+                                                            <span className="text-muted-foreground text-sm">
+                                                                Class: {getClassName(child.classId)}
+                                                            </span>
+                                                        )}
+                                                            </TableCell>
                                                         <TableCell></TableCell>
                                                         <TableCell></TableCell>
                                                         <TableCell>
@@ -418,7 +471,15 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {classes.map((classData) => (
+                                        {filteredClasses.length === 0 && (
+                                            <TableRow>
+                                                <TableCell colSpan={5} className="text-center py-4">
+                                                    No classes found matching "{searchQuery}"
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {/* UŻYWAMY filteredClasses ZAMIAST classes */}
+                                        {filteredClasses.map((classData) => (
                                             <TableRow key={classData.id}>
                                                 <TableCell>{getParentName(classData.treasurerId)}</TableCell>
                                                 <TableCell>{classData.name}</TableCell>
@@ -495,7 +556,15 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {collections.map((collection) => (
+                                        {filteredCollections.length === 0 && (
+                                            <TableRow>
+                                                <TableCell colSpan={5} className="text-center py-4">
+                                                    No collections found matching "{searchQuery}"
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {/* UŻYWAMY filteredCollections ZAMIAST collections */}
+                                        {filteredCollections.map((collection) => (
                                             <TableRow key={collection.id}>
                                                 <TableCell>{collection.name}</TableCell>
                                                 <TableCell>{getClassName(collection.classId)}</TableCell>
@@ -566,7 +635,9 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                 <div>
                                     <h4 className="mb-3">Class Reports</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                        {classes.map((classData) => (
+                                        {/* Filtrowanie Raportów Klas */}
+                                        {filteredClasses.length === 0 && <p className="text-sm text-muted-foreground">No classes match search.</p>}
+                                        {filteredClasses.map((classData) => (
                                             <Button
                                                 key={classData.id}
                                                 variant="outline"
@@ -581,7 +652,9 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                 <div>
                                     <h4 className="mb-3">Collection Reports</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                        {collections.map((collection) => {
+                                        {/* Filtrowanie Raportów Kolekcji */}
+                                        {filteredCollections.length === 0 && <p className="text-sm text-muted-foreground">No collections match search.</p>}
+                                        {filteredCollections.map((collection) => {
                                             return <Button
                                                 key={collection.id}
                                                 variant="outline"

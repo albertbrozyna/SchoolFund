@@ -27,6 +27,10 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
     const [classes, setClasses] = useState<Class[]>([]);
     const [selectedParentId, setSelectedParentId] = useState<string>('');
     const [messageText, setMessageText] = useState('');
+    
+    // NOWE: Stan do przechowywania tekstu wyszukiwania
+    const [searchQuery, setSearchQuery] = useState('');
+
     const scrollRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -108,9 +112,24 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
         ).length;
     };
 
+    // Skarbnicy (wyliczani na podstawie listy rodziców)
     const treasurers = parents.filter(p =>
         classes.some((c: Class) => c.treasurerId === p.id)
     );
+
+    // NOWE: Funkcja filtrująca
+    const filterList = (list: Parent[]) => {
+        if (!searchQuery) return list;
+        const query = searchQuery.toLowerCase();
+        return list.filter(p => 
+            p.name.toLowerCase().includes(query) || 
+            p.email.toLowerCase().includes(query)
+        );
+    };
+
+    // NOWE: Przefiltrowane listy
+    const filteredTreasurers = filterList(treasurers);
+    const filteredParents = filterList(parents);
 
     const conversationMessages = getConversationMessages();
     const selectedParent = parents.find(p => p.id === selectedParentId);
@@ -128,20 +147,24 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                     <CardHeader>
                         <CardTitle>Contacts</CardTitle>
                         <CardDescription>
+                            {/* ZMODYFIKOWANO: Dodano obsługę inputa */}
                             <Input
                                 type="text"
                                 placeholder="Search for a parent..."
                                 icon={<Search className="w-5 h-5 text-gray-400"/>}
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <ScrollArea className="h-[500px] pr-4">
                         <div className="space-y-2">
-                                {treasurers.length > 0 && (
+                                {/* ZMODYFIKOWANO: Użycie filteredTreasurers */}
+                                {filteredTreasurers.length > 0 && (
                                     <div className="mb-4">
                                         <p className="text-sm text-muted-foreground mb-2">Treasurers</p>
-                                        {treasurers.map((parent) => {
+                                        {filteredTreasurers.map((parent) => {
                                             const unread = getUnreadCount(parent.id);
                                             return (
                                                 <button
@@ -170,7 +193,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                 )}
                                 <div>
                                     <p className="text-sm text-muted-foreground mb-2">All Parents</p>
-                                    {parents.map((parent) => {
+                                    {/* ZMODYFIKOWANO: Użycie filteredParents */}
+                                    {filteredParents.map((parent) => {
                                         const unread = getUnreadCount(parent.id);
                                         const isTreasurer = treasurers.some(t => t.id === parent.id);
                                         if (isTreasurer) return null;
@@ -197,6 +221,12 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                             </button>
                                         );
                                     })}
+                                    {/* Opcjonalny komunikat braku wyników */}
+                                    {filteredParents.length === 0 && filteredTreasurers.length === 0 && (
+                                        <p className="text-center text-muted-foreground text-sm mt-4">
+                                            No contacts found.
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </ScrollArea>
@@ -268,5 +298,5 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                 </Card>
             </div>
         </div>
-    );
+    )
 }
