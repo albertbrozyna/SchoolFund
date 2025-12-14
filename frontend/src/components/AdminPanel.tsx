@@ -7,8 +7,21 @@ import {Badge} from './ui/badge';
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from './ui/dialog';
 import {Label} from './ui/label';
 import {Textarea} from './ui/textarea';
-import {Parent, Class, Collection, Message, Child} from '../types';
-import {storage, generateId} from '../lib/storage';
+import type { Parent, ClassRoom as Class, Collection, Child } from '../api/types';
+import {
+    adminGetParents,
+    adminGetClasses,
+    adminGetCollections,
+    adminBlockParent,
+    adminDeleteParent,
+    adminBlockClass,
+    adminDeleteClass,
+    adminBlockCollection,
+    adminDeleteCollection,
+    getChildrenByParent,
+    getStudentsForClass,
+    getPaymentsForCollection, deleteChild, sendMessage,
+} from '../api';
 import {toast} from 'sonner';
 import {Shield, Ban, CheckCircle, FileText, MessageSquare, Users, Briefcase, Wallet, Trash2} from 'lucide-react';
 import {generateClassPDF, generateCollectionPDF} from '../lib/pdf-generator';
@@ -19,7 +32,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle
 } from "./ui/alert-dialog.js";
-import {Alert} from "./ui/alert.js";
 
 interface AdminPanelProps {
     currentParent: Parent;
@@ -41,58 +53,96 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
         loadData();
     }, []);
 
-    const loadData = () => {
-        setChildren(storage.getChildren());
-        setParents(storage.getParents());
-        setClasses(storage.getClasses());
-        setCollections(storage.getCollections());
-    };
+    const loadData = async () => {
+        try {
+            const [parentsRes, classesRes, collectionsRes] = await Promise.all([
+                adminGetParents(),
+                adminGetClasses(),
+                adminGetCollections(),
+            ]);
 
-    const handleDeleteUser = () => {
-        if (deleteUser == null) return;
-        if ("parentId" in deleteUser) {
-            storage.deleteChild(deleteUser.id);
-        } else {
-            storage.deleteParent(deleteUser.id);
+            const childrenArrays = await Promise.all(
+                parentsRes.map(p => getChildrenByParent(p.id))
+            );
+
+            setParents(parentsRes);
+            setClasses(classesRes);
+            setCollections(collectionsRes);
+            setChildren(childrenArrays.flat());
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to load admin data');
         }
-        loadData();
-        toast.success('Parent deleted successfully!');
     };
 
-    const handleDeleteClass = () => {
-        if (deleteClass == null) return;
-        storage.deleteClass(deleteClass.id);
-        loadData();
-        toast.success('Class deleted successfully!');
+    const handleDeleteUser = async () => {
+        if (deleteUser == null) return;
+
+        try {
+            if ('parentId' in deleteUser) {
+                await deleteChild(deleteUser.id);
+            } else {
+                await adminDeleteParent(deleteUser.id);
+            }
+            await loadData();
+            toast.success('User deleted successfully!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete user');
+        }
     };
 
-    const handleDeleteCollection = () => {
-        if (deleteCollection == null) return;
-        storage.deleteCollection(deleteCollection.id);
-        loadData();
-        toast.success('Collection deleted successfully!');
+    const handleDeleteClass = async () => {
+        if (!deleteClass) return;
+        try {
+            await adminDeleteClass(deleteClass.id);
+            await loadData();
+            toast.success('Class deleted successfully!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete class');
+        }
     };
 
-
-    const handleBlockParent = (parentId: string, block: boolean) => {
-        storage.updateParent(parentId, {isBlocked: block});
-        loadData();
-        toast.success(block ? 'Parent blocked' : 'Parent unblocked');
+    const handleDeleteCollection = async () => {
+        if (!deleteCollection) return;
+        try {
+            await adminDeleteCollection(deleteCollection.id);
+            await loadData();
+            toast.success('Collection deleted successfully!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete collection');
+        }
     };
 
-    const handleBlockClass = (classId: string, block: boolean) => {
-        storage.updateClass(classId, {isBlocked: block});
-        loadData();
-        toast.success(block ? 'Treasurer blocked' : 'Treasurer unblocked');
+    const handleBlockParent = async (parentId: string, block: boolean) => {
+        try {
+            await adminBlockParent(parentId, block);
+            await loadData();
+            toast.success(block ? 'Parent blocked' : 'Parent unblocked');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to update parent');
+        }
     };
 
-    const handleBlockCollection = (collectionId: string, block: boolean) => {
-        storage.updateCollection(collectionId, {isBlocked: block});
-        loadData();
-        toast.success(block ? 'Collection blocked' : 'Collection unblocked');
+    const handleBlockClass = async (classId: string, block: boolean) => {
+        try {
+            await adminBlockClass(classId, block);
+            await loadData();
+            toast.success(block ? 'Class blocked' : 'Class unblocked');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to update class');
+        }
     };
 
-    const handleContactTreasurer = (e: React.FormEvent) => {
+    const handleBlockCollection = async (collectionId: string, block: boolean) => {
+        try {
+            await adminBlockCollection(collectionId, block);
+            await loadData();
+            toast.success(block ? 'Collection blocked' : 'Collection unblocked');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to update collection');
+        }
+    };
+
+    const handleContactTreasurer = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!selectedTreasurerId || !messageText.trim()) {
@@ -100,20 +150,21 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
             return;
         }
 
-        const newMessage: Message = {
-            id: generateId(),
-            fromParentId: currentParent.id,
-            toParentId: selectedTreasurerId,
-            content: `[ADMIN MESSAGE] ${messageText}`,
-            createdAt: new Date().toISOString(),
-            read: false,
-        };
+        try {
+            await sendMessage({
+                fromParentId: currentParent.id,
+                toParentId: selectedTreasurerId,
+                content: `[ADMIN MESSAGE] ${messageText}`,
+            });
 
-        storage.addMessage(newMessage);
-        setMessageText('');
-        setSelectedTreasurerId('');
-        setIsContactDialogOpen(false);
-        toast.success('Message sent to treasurer');
+            setMessageText('');
+            setSelectedTreasurerId('');
+            setIsContactDialogOpen(false);
+
+            toast.success('Message sent to treasurer');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to send message');
+        }
     };
 
     const getTreasurers = () => {
@@ -531,22 +582,25 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                     <h4 className="mb-3">Collection Reports</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                         {collections.map((collection) => {
-                                            const children = storage.getChildren().filter(
-                                                c => c.classId === collection.classId && c.approved
-                                            );
-                                            const payments = storage.getPayments().filter(
-                                                p => p.collectionId === collection.id
-                                            );
-                                            return (
-                                                <Button
-                                                    key={collection.id}
-                                                    variant="outline"
-                                                    onClick={() => generateCollectionPDF(collection, payments, children)}
-                                                >
-                                                    <FileText className="w-4 h-4 mr-2"/>
-                                                    {collection.name}
-                                                </Button>
-                                            );
+                                            return <Button
+                                                key={collection.id}
+                                                variant="outline"
+                                                onClick={async () => {
+                                                    try {
+                                                        const [childrenForClass, payments] = await Promise.all([
+                                                            getStudentsForClass(collection.classId),
+                                                            getPaymentsForCollection(collection.id),
+                                                        ]);
+
+                                                        generateCollectionPDF(collection, payments, childrenForClass);
+                                                    } catch (err: any) {
+                                                        toast.error(err.message || 'Failed to generate report');
+                                                    }
+                                                }}
+                                            >
+                                                <FileText className="w-4 h-4 mr-2" />
+                                                {collection.name}
+                                            </Button>
                                         })}
                                     </div>
                                 </div>

@@ -5,10 +5,17 @@ import {Input} from './ui/input';
 import {ScrollArea} from './ui/scroll-area';
 import {Avatar, AvatarFallback, AvatarImage} from './ui/avatar';
 import {Badge} from './ui/badge';
-import {Parent, Message, Class} from '../types';
-import {storage, generateId} from '../lib/storage';
 import {toast} from 'sonner';
 import {Send, MessageCircle, Search} from 'lucide-react';
+import type { Parent, Message, ClassRoom as Class } from '../api/types';
+import {
+    getAllParents,
+    getMessagesForParent,
+    sendMessage,
+    markMessageAsRead,
+    getClasses,
+} from '../api';
+import {resolveAvatarUrl} from "../api/image";
 
 interface ChatPanelProps {
     currentParent: Parent;
@@ -17,13 +24,14 @@ interface ChatPanelProps {
 export function ChatPanel({currentParent}: ChatPanelProps) {
     const [parents, setParents] = useState<Parent[]>([]);
     const [messages, setMessages] = useState<Message[]>([]);
+    const [classes, setClasses] = useState<Class[]>([]);
     const [selectedParentId, setSelectedParentId] = useState<string>('');
     const [messageText, setMessageText] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         loadData();
-        const interval = setInterval(loadData, 3000); // Refresh every 3 seconds
+        const interval = setInterval(loadData, 3000);
         return () => clearInterval(interval);
     }, [currentParent]);
 
@@ -33,25 +41,33 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
         }
     }, [messages]);
 
-    const loadData = () => {
-        const allParents = storage.getParents().filter(p => p.id !== currentParent.id && !p.isBlocked);
-        setParents(allParents);
+    const loadData = async () => {
+        try {
+            const [parentsRes, messagesRes, classesRes] = await Promise.all([
+                getAllParents(),
+                getMessagesForParent(currentParent.id),
+                getClasses({ onlyActive: true }),
+            ]);
 
-        const allMessages = storage.getMessages();
-        const myMessages = allMessages.filter(
-            m => m.fromParentId === currentParent.id || m.toParentId === currentParent.id
-        );
-        setMessages(myMessages);
+            const otherParents = parentsRes.filter(
+                p => p.id !== currentParent.id && !p.isBlocked
+            );
 
-        // Mark messages as read
-        myMessages.forEach(m => {
-            if (m.toParentId === currentParent.id && !m.read) {
-                storage.markMessageAsRead(m.id);
-            }
-        });
+            setParents(otherParents);
+            setMessages(messagesRes);
+            setClasses(classesRes);
+
+            await Promise.all(
+                messagesRes
+                    .filter(m => m.toParentId === currentParent.id && !m.read)
+                    .map(m => markMessageAsRead(m.id))
+            );
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to load messages');
+        }
     };
 
-    const handleSendMessage = (e: React.FormEvent) => {
+    const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!selectedParentId || !messageText.trim()) {
@@ -59,19 +75,19 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
             return;
         }
 
-        const newMessage: Message = {
-            id: generateId(),
-            fromParentId: currentParent.id,
-            toParentId: selectedParentId,
-            content: messageText,
-            createdAt: new Date().toISOString(),
-            read: false,
-        };
+        try {
+            await sendMessage({
+                fromParentId: currentParent.id,
+                toParentId: selectedParentId,
+                content: messageText,
+            });
 
-        storage.addMessage(newMessage);
-        loadData();
-        setMessageText('');
-        toast.success('Message sent!');
+            setMessageText('');
+            await loadData();
+            toast.success('Message sent!');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to send message');
+        }
     };
 
     const getConversationMessages = () => {
@@ -92,14 +108,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
         ).length;
     };
 
-    const getParentName = (parentId: string) => {
-        return parents.find(p => p.id === parentId)?.name || 'Unknown';
-    };
-
-    // Get treasurers
-    const classes = storage.getClasses();
     const treasurers = parents.filter(p =>
-        classes.some(c => c.treasurerId === p.id)
+        classes.some((c: Class) => c.treasurerId === p.id)
     );
 
     const conversationMessages = getConversationMessages();
@@ -141,7 +151,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                                         selectedParentId === parent.id ? 'bg-accent' : ''
                                                     }`}
                                                 >
-                                                    <Avatar>
+                                                    <Avatar className="w-10 h-10">
+                                                        <AvatarImage src={resolveAvatarUrl(parent.avatar)} />
                                                         <AvatarFallback>{parent.name[0]}</AvatarFallback>
                                                     </Avatar>
                                                     <div className="flex-1 text-left">
@@ -172,7 +183,8 @@ export function ChatPanel({currentParent}: ChatPanelProps) {
                                                     selectedParentId === parent.id ? 'bg-accent' : ''
                                                 }`}
                                             >
-                                                <Avatar>
+                                                <Avatar className="w-10 h-10">
+                                                    <AvatarImage src={resolveAvatarUrl(parent.avatar)} />
                                                     <AvatarFallback>{parent.name[0]}</AvatarFallback>
                                                 </Avatar>
                                                 <div className="flex-1 text-left">

@@ -3,13 +3,13 @@ import {Button} from './ui/button';
 import {Input} from './ui/input';
 import {Label} from './ui/label';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from './ui/card';
-import {Parent} from '../types';
-import {storage, generateId} from '../lib/storage';
+import type { Parent } from '../api/types';
+import { login, register } from '../api';
 import {toast} from 'sonner';
 import {GraduationCap} from 'lucide-react';
 
 interface AuthPageProps {
-    onLogin: (parent: Parent) => void;
+    onLogin: (parent: Parent, token: string) => void;
 }
 
 export function AuthPage({onLogin}: AuthPageProps) {
@@ -35,7 +35,7 @@ export function AuthPage({onLogin}: AuthPageProps) {
         };
     }, []);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!email.trim() || !password.trim()) {
@@ -43,58 +43,41 @@ export function AuthPage({onLogin}: AuthPageProps) {
             return;
         }
 
-        const parents = storage.getParents();
-        const existingParent = parents.find(p => p.email === email);
+        try {
+            if (isRegister) {
+                if (!firstName.trim() || !lastName.trim()) {
+                    toast.error('Please enter your first and last name.');
+                    return;
+                }
+                if (password !== confirmPassword) {
+                    toast.error('Passwords do not match');
+                    return;
+                }
+                if (password.length < 6) {
+                    toast.error('Password must be at least 6 characters');
+                    return;
+                }
+                if (!phone.trim()) {
+                    toast.error('Please enter your phone number');
+                    return;
+                }
 
-        if (isRegister) {
-            if (existingParent) {
-                toast.error('Email already registered. Please login instead.');
-                return;
+                const { parent, token } = await register({
+                    name: `${firstName} ${lastName}`,
+                    email,
+                    password,
+                    phone,
+                    dateOfBirth: dateOfBirth || undefined,
+                });
+
+                onLogin(parent, token);
+                toast.success('Account created successfully!');
+            } else {
+                const { parent, token } = await login({ email, password });
+                onLogin(parent, token);
             }
-
-            if (!firstName.trim() || !lastName.trim()) {
-                toast.error('Please enter your first and last name.');
-                return;
-            }
-
-            if (password !== confirmPassword) {
-                toast.error('Passwords do not match');
-                return;
-            }
-
-            if (password.length < 6) {
-                toast.error('Password must be at least 6 characters');
-                return;
-            }
-
-            if (!phone.trim()) {
-                toast.error('Please enter your phone number');
-                return;
-            }
-
-            const newParent: Parent = {
-                id: generateId(),
-                name: firstName+" "+lastName,
-                email,
-                balance: 0,
-                dateOfBirth: dateOfBirth || "30-04-2002",
-                phone: phone || "123456789",
-                createdAt: new Date().toISOString(),
-            };
-
-            storage.addParent(newParent);
-            storage.setCurrentParent(newParent);
-            onLogin(newParent);
-            toast.success('Account created successfully!');
-        } else {
-            if (!existingParent) {
-                toast.error('Email not found. Please register first.');
-                return;
-            }
-
-            storage.setCurrentParent(existingParent);
-            onLogin(existingParent);
-            toast.success('Welcome back!');
+        } catch (err: any) {
+            toast.error(err.message || 'Authentication error');
         }
     };
 
