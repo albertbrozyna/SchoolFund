@@ -11,6 +11,27 @@ export function setAccessToken(token: string | null) {
     }
 }
 
+function getAuthHeader() {
+    return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+    const res = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        body: formData,
+        headers: {
+            ...getAuthHeader(),
+        },
+    });
+
+    if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || `Upload failed (${res.status})`);
+    }
+
+    return (await res.json()) as T;
+}
+
 export async function apiFetch<T = any>(
     path: string,
     options: RequestInit = {}

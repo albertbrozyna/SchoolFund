@@ -42,12 +42,13 @@ import {
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
 import {resolveAvatarUrl} from "../api/image";
+import type { CollectionAttachment } from "../api/types";
+import { getCollectionAttachments, uploadCollectionAttachment } from "../api";
 
 interface CollectionsPanelProps {
     currentParent: Parent;
     onParentUpdate: (updatedParent: Parent) => void;
 }
-
 
 export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsPanelProps) {
     const [collections, setCollections] = useState<Collection[]>([]);
@@ -86,6 +87,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     const [isAttachmentDialogOpen, setIsAttachmentDialogOpen] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [uploadCollection, setUploadCollection] = useState<Collection | null>(null);
+    const [attachmentsByCollection, setAttachmentsByCollection] = useState<Record<string, CollectionAttachment[]>>({});
 
     const IMG = 'https://picsum.photos/300/200';
 
@@ -130,6 +132,16 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                 collectionsRes = await getCollectionsByClassIds(relevantClassIds);
             }
             setCollections(collectionsRes);
+
+            const attachmentsArrays = await Promise.all(
+                collectionsRes.map((col) => getCollectionAttachments(col.id).catch(() => [])),
+            );
+
+            const map: Record<string, CollectionAttachment[]> = {};
+            collectionsRes.forEach((col, idx) => {
+                map[col.id] = attachmentsArrays[idx] as CollectionAttachment[];
+            });
+            setAttachmentsByCollection(map);
 
             const uniqueClassIdsFromCollections = [...new Set(collectionsRes.map((c) => c.classId))];
             const childrenArrays = await Promise.all(
@@ -249,17 +261,23 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         }
     };
 
-    const handleAttachmentUpload = () => {
+    const handleAttachmentUpload = async () => {
         if (!selectedFile || !uploadCollection) return;
 
-        console.log(`Uploading file: ${selectedFile.name} to collection: ${uploadCollection.name}`);
-        toast.success(`File ${selectedFile.name} uploaded successfully!`);
+        try {
+            await uploadCollectionAttachment(uploadCollection.id, selectedFile);
 
-        setSelectedFile(null);
-        setUploadCollection(null);
-        setIsAttachmentDialogOpen(false);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
+            toast.success(`File ${selectedFile.name} uploaded successfully!`);
+
+            setSelectedFile(null);
+            setUploadCollection(null);
+            setIsAttachmentDialogOpen(false);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+
+            await loadData(); // odśwież listę
+        } catch (e: any) {
+            console.error(e);
+            toast.error(e?.message || "Upload failed");
         }
     };
 
@@ -619,7 +637,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
                                         const paymentHistory = getPaymentHistory(collection.id);
-                                        const attachments = [];
+                                        const attachments = attachmentsByCollection[collection.id] ?? [];
 
                                         return (
                                             <Card key={collection.id}>
@@ -750,16 +768,18 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 </Button>
                                                             )}
                                                         </div>
-                                                        <Button
-                                                            variant="outline"
-                                                            disabled={isCollectionBlocked(collection)}
-                                                            onClick={() => {
-                                                                if (isCollectionBlocked(collection)) return;
-                                                                handleAttachmentClick(collection);
-                                                            }}
-                                                        >
-                                                            <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
-                                                        </Button>
+                                                        {isTreasurer(collection.classId) && (
+                                                            <Button
+                                                                variant="outline"
+                                                                disabled={isCollectionBlocked(collection)}
+                                                                onClick={() => {
+                                                                    if (isCollectionBlocked(collection)) return;
+                                                                    handleAttachmentClick(collection);
+                                                                }}
+                                                            >
+                                                                <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
+                                                            </Button>
+                                                        )}
                                                         <Button
                                                             onClick={() =>
                                                                 generateCollectionPDF(
@@ -886,21 +906,26 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                         <TableHeader>
                                                                             <TableRow>
                                                                                 <TableHead>Attachment</TableHead>
+                                                                                <TableHead>Type</TableHead>
                                                                                 <TableHead>Size</TableHead>
-                                                                                <TableHead>Download</TableHead>
+                                                                                <TableHead>Open</TableHead>
                                                                             </TableRow>
                                                                         </TableHeader>
                                                                         <TableBody>
-                                                                            {attachments.map((payment) => (
-                                                                                <TableRow key={payment.id}>
+                                                                            {attachments.map((a) => (
+                                                                                <TableRow key={a.id}>
+                                                                                    <TableCell className="font-medium">{a.filename}</TableCell>
+                                                                                    <TableCell>{a.contentType || "-"}</TableCell>
+                                                                                    <TableCell>{(a.size / 1024).toFixed(2)} KB</TableCell>
                                                                                     <TableCell>
-                                                                                        {"Attachment Name"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {"Attachment Size"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        <LucideDownload></LucideDownload>
+                                                                                        <a
+                                                                                            className="underline"
+                                                                                            href={resolveAvatarUrl(a.url)}
+                                                                                            target="_blank"
+                                                                                            rel="noreferrer"
+                                                                                        >
+                                                                                            Open
+                                                                                        </a>
                                                                                     </TableCell>
                                                                                 </TableRow>
                                                                             ))}
@@ -937,7 +962,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
                                         const paymentHistory = getPaymentHistory(collection.id);
-                                        const attachments = [];
+                                        const attachments = attachmentsByCollection[collection.id] ?? [];
 
                                         return (
                                             <Card key={collection.id}>
