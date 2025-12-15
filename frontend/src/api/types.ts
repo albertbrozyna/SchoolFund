@@ -12,6 +12,17 @@ export interface Parent {
     phone?: string;
 }
 
+export type CollectionAttachment = {
+    id: string;
+    collectionId: string;
+    filename: string;
+    url: string;
+    contentType?: string;
+    size: number;
+    createdAt?: string;
+    uploadedByParentId: string;
+};
+
 export interface Child {
     id: string;
     parentId: string;

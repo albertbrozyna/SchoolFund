@@ -1,4 +1,5 @@
-import { apiFetch, setAccessToken } from './client';
+import {apiFetch, apiUpload, setAccessToken} from './client';
+import type { CollectionAttachment } from "./types";
 import type {
     AuthResponse,
     Parent,
@@ -9,7 +10,6 @@ import type {
     Payment,
     PendingApproval,
 } from './types';
-import {useState} from "react";
 
 // --- AUTH ---
 
@@ -257,6 +257,24 @@ export async function uploadCollectionImage(id: string, base64: string) {
     });
 }
 
+// --- COLLECTION ATTACHMENTS ---
+
+export async function getCollectionAttachments(collectionId: string) {
+    return apiFetch<CollectionAttachment[]>(`/api/collections/${collectionId}/attachments`);
+}
+
+export async function uploadCollectionAttachment(collectionId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return apiUpload<CollectionAttachment>(`/api/collections/${collectionId}/attachments`, form);
+}
+
+export const deleteCollectionAttachment = (collectionId: string, attachmentId: string) =>
+    apiFetch<void>(`/api/collections/${collectionId}/attachments/${attachmentId}`, {
+        method: "DELETE",
+    });
+
+
 // --- PAYMENTS / WITHDRAWALS ---
 
 export interface CreatePaymentRequest {
@@ -322,3 +340,10 @@ export async function markMessageAsRead(id: string) {
 export async function getAllParents(): Promise<Parent[]> {
     return apiFetch<Parent[]>('/api/admin/parents');
 }
+
+
+export const deleteCollection = async (id: string): Promise<void> => {
+    await apiFetch(`/api/collections/${id}`, {
+        method: 'DELETE',
+    });
+};
