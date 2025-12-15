@@ -29,7 +29,10 @@ export async function generateCollectionPDF(
   doc.text(`Amount per Child: $${collection.amountPerChild}`, 20, y); y += 8;
   doc.text(`Generated: ${new Date().toLocaleString()}`, 20, y); y += 12;
 
-  const totalCollected = payments.reduce((s, p) => s + p.amount, 0);
+  const totalCollected = payments.reduce((s, p) => {
+    if(p.paidByParentId) return s + p.amount
+    return s;
+  }, 0);
   const totalExpected = children.length * collection.amountPerChild;
 
   doc.text(`Expected Total: $${totalExpected}`, 20, y); y += 8;
@@ -49,7 +52,7 @@ export async function generateCollectionPDF(
   payments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).forEach(p => {
     if (y > 270) { doc.addPage(); y = 20; }
 
-    const sign = !p.paidByParentId ? "+" : "-";
+    const sign = !p.paidByParentId ? "-" : "+";
 
     const child = children.find(c => c.id === p.childId);
     const parent = p.paidByParentId ?? p.madeByParentId;

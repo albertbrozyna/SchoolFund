@@ -297,6 +297,19 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
             childId = selectedChildId;
         }
 
+        const collectionAmount = selectedCollection.amountPerChild;
+
+        const alreadyPaid = getPaidAmountForChild(selectedCollection.id, childId);
+
+        const remainingToPay = collectionAmount - alreadyPaid;
+
+        if (amount > remainingToPay) {
+            toast.error(
+                `Payment exceeds the required amount. Remaining to pay for ${getChildName(childId)}: $${remainingToPay.toFixed(2)}.`,
+            );
+            return;
+        }
+
         try {
             await createPayment({
                 collectionId: selectedCollection.id,
@@ -346,13 +359,15 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
             return;
         }
 
-        if (withdrawType === 'collection' && !isTreasurer(selectedCollection.classId)) {
-            toast.error('Only the treasurer can make general withdrawals.');
+        const stats = getCollectionStats(selectedCollection);
+
+        if(stats.available<amount){
+            toast.error('Insufficient collection balance');
             return;
         }
 
-        if (withdrawType === 'child' && !withdrawalChildId) {
-            toast.error('Please select a child');
+        if (withdrawType === 'collection' && !isTreasurer(selectedCollection.classId)) {
+            toast.error('Only the treasurer can make general withdrawals.');
             return;
         }
 
@@ -405,6 +420,16 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         return children.find((c) => c.id === childId)?.name || 'Unknown';
     };
 
+    const getPaidAmountForChild = (collectionId: string, childId: string) => {
+        const childPayments = payments.filter(
+            (p) =>
+                p.collectionId === collectionId &&
+                p.childId === childId &&
+                p.paidByParentId
+        );
+        return childPayments.reduce((sum, p) => sum + p.amount, 0);
+    };
+
     const getParentName = (parentId: string) => {
         if (parentId === currentParent.id) return currentParent.name;
         return parents.find((p) => p.id === parentId)?.name || 'Unknown';
@@ -417,14 +442,16 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         const totalChildren = classChildren.length;
         const totalExpected = totalChildren * collection.amountPerChild;
 
-        const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
+        const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId);
+        const collectionPayments2 = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
 
-        const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
+        const totalPaid = collectionPayments2.reduce((sum, p) => sum + p.amount, 0);
+        const totalPaid2 = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
         const collectionWithdrawals = withdrawals.filter((w) => w.collectionId === collection.id);
         const totalWithdrawn = collectionWithdrawals.reduce((sum, w) => sum + w.amount, 0);
 
-        const available = totalPaid - totalWithdrawn;
+        const available = totalPaid2 - totalWithdrawn;
 
         return {
             totalChildren,
@@ -616,6 +643,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                             <div className="space-y-6">
                                 {collections
                                     .filter((c) => c.active)
+                                    .sort((b, a) => new Date(a.createdAt) - new Date(b.createdAt))
                                     .map((collection) => {
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
@@ -949,6 +977,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                             <div className="space-y-6">
                                 {collections
                                     .filter((c) => !c.active)
+                                    .sort((b, a) => new Date(a.createdAt) - new Date(b.createdAt))
                                     .map((collection) => {
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
