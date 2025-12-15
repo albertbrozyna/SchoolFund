@@ -25,7 +25,7 @@ import {
     getWithdrawalsForCollection,
     createPayment,
     createWithdrawal,
-    getAllParents, deleteCollectionAttachment,
+    getAllParents, deleteCollectionAttachment, deleteCollection,
 } from '../api';
 import { toast } from 'sonner';
 import {
@@ -38,7 +38,8 @@ import {
     ScrollText,
     Pencil,
     Lock,
-    Trash2
+    Trash2,
+    AlertTriangle
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
@@ -51,7 +52,7 @@ interface CollectionsPanelProps {
     onParentUpdate: (updatedParent: Parent) => void;
 }
 
-export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsPanelProps) {
+export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsPanelProps) {
     const [collections, setCollections] = useState<Collection[]>([]);
     const [myClasses, setMyClasses] = useState<Class[]>([]);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
@@ -63,7 +64,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
     const [collectionToClose, setCollectionToClose] = useState<Collection | null>(null);
-
+    
+    // Stan dla usuwania kolekcji
+    const [collectionToDelete, setCollectionToDelete] = useState<Collection | null>(null); 
+    
     const [collectionName, setCollectionName] = useState('');
     const [collectionDescription, setCollectionDescription] = useState('');
     const [selectedClassId, setSelectedClassId] = useState('');
@@ -174,6 +178,27 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         } catch (err: any) {
             console.error(err);
             toast.error(err?.message || 'Failed to load collections data');
+        }
+    };
+
+    const handleDeleteCollection = async () => {
+        if (!collectionToDelete) return;
+
+        try {
+            await deleteCollection(collectionToDelete.id);
+            // Po pomyślnym usunięciu (backend zwrócił pieniądze i usunął rekord)
+            // musimy odświeżyć stan rodzica, bo mógł dostać zwrot kasy na saldo
+            const updatedParent = await apiFetch<Parent>("/auth/me");
+            onParentUpdate(updatedParent);
+            
+            await loadData();
+            toast.success(`Collection "${collectionToDelete.name}" has been deleted and funds refunded.`);
+        } catch (err: any) {
+            console.error(err);
+            // Wyświetlamy błąd z backendu (np. "Cannot close collection, not enough money...")
+            toast.error(err?.message || 'Failed to delete collection');
+        } finally {
+            setCollectionToDelete(null);
         }
     };
 
@@ -485,8 +510,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         const totalExpected = totalChildren * collection.amountPerChild;
 
         const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
-
-
 
         const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
@@ -844,10 +867,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             collection.active &&
                                                             !isCollectionBlocked(collection) && (
                                                                 <Button
-                                                                    variant="destructive"
-                                                                    onClick={() => setCollectionToClose(collection)}
+                                                                    variant="outline"
+                                                                    onClick={() => handleEditClick(collection)}
                                                                 >
-                                                                    Close Collection
+                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
                                                                 </Button>
                                                             )}
                                                     </div>
@@ -858,7 +881,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             <TabsTrigger value="children">Children Status</TabsTrigger>
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
-
                                                         <TabsContent value="payments" className="space-y-4">
                                                             {paymentHistory.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
@@ -873,7 +895,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                             const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
                                                                             const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
 
-                                                                           return (
+                                                                            return (
                                                                                 <div
                                                                                     key={payment.id}
                                                                                     className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
@@ -915,7 +937,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 </div>
                                                             )}
                                                         </TabsContent>
-
                                                         <TabsContent value="children" className="space-y-3">
                                                             {childrenInClass.map((child) => {
                                                                 const childPayments = payments.filter(
@@ -960,7 +981,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                         <TabsContent value="attachments" className="space-y-4">
                                                             {attachments.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
-                                                                    No attachments added yet.
+                                                                    No attachments found
                                                                 </p>
                                                             ) : (
                                                                 <div className="border rounded-lg overflow-hidden">
@@ -1139,9 +1160,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                     <Tabs defaultValue="payments">
                                                         <TabsList className="grid w-full grid-cols-3 gap-1">
                                                             <TabsTrigger value="payments">Payment History</TabsTrigger>
-                                                            <TabsTrigger value="children">
-                                                                Children Status
-                                                            </TabsTrigger>
+                                                            <TabsTrigger value="children">Children Status</TabsTrigger>
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
@@ -1526,6 +1545,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                 </DialogContent>
             </Dialog>
 
+            {/* Close Collection Dialog */}
             <ReusableAlertDialog
                 open={!!collectionToClose}
                 onOpenChange={() => setCollectionToClose(null)}

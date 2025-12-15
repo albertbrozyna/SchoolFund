@@ -17,25 +17,25 @@ interface ReusableDialogProps extends ComponentProps<typeof AlertDialogContent> 
     description?: ReactNode
 
     cancelText?: string
-    actionText?: string
+    actionText?: string | null // Zmieniono na string | null, aby akceptował null
     onAction?: () => void
     actionVariant?: "destructive" | "default"
 }
 
 export function ReusableAlertDialog({
-                                        open,
-                                        onOpenChange,
-                                        title,
-                                        description,
-                                        className,
+    open,
+    onOpenChange,
+    title,
+    description,
+    className,
 
-                                        cancelText = "Cancel",
-                                        actionText = "Confirm",
-                                        onAction,
-                                        actionVariant = "default",
+    cancelText = "Cancel",
+    actionText = "Confirm",
+    onAction,
+    actionVariant = "default",
 
-                                        ...props
-                                    }: ReusableDialogProps) {
+    ...props
+}: ReusableDialogProps) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent className={className} {...props}>
@@ -50,16 +50,20 @@ export function ReusableAlertDialog({
 
                 <AlertDialogFooter>
                     <AlertDialogCancel>{cancelText}</AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={onAction}
-                        className={
-                            actionVariant === "destructive"
-                                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                : undefined
-                        }
-                    >
-                        {actionText}
-                    </AlertDialogAction>
+                    
+                    {actionText && onAction && (
+                        <AlertDialogAction
+                            onClick={onAction}
+                            className={
+                                actionVariant === "destructive"
+                                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    : undefined
+                            }
+                        >
+                            {actionText}
+                        </AlertDialogAction>
+                    )}
+                    
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
