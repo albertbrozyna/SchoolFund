@@ -57,4 +57,28 @@ public class CollectionAttachmentServiceImpl implements CollectionAttachmentServ
 
         return attachmentRepo.save(a);
     }
+
+    @Override
+    public void delete(String collectionId, String attachmentId, String parentId) {
+        CollectionAttachment attachment = attachmentRepo.findById(attachmentId)
+                .orElseThrow(() -> new NotFoundException("Attachment not found"));
+
+        if (!attachment.getCollectionId().equals(collectionId)) {
+            throw new RuntimeException("Attachment does not belong to this collection");
+        }
+
+        Collection col = collectionRepo.findById(collectionId)
+                .orElseThrow(() -> new NotFoundException("Collection not found"));
+
+        var classRoom = classRoomRepo.findById(col.getClassId())
+                .orElseThrow(() -> new NotFoundException("Class not found"));
+
+        if (!parentId.equals(classRoom.getTreasurerId())) {
+            throw new RuntimeException("Forbidden: only treasurer can delete attachments");
+        }
+
+        String url = attachment.getUrl();
+        fileStorageService.deleteFile(url);
+        attachmentRepo.delete(attachment);
+    }
 }

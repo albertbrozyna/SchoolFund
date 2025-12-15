@@ -25,7 +25,7 @@ import {
     getWithdrawalsForCollection,
     createPayment,
     createWithdrawal,
-    getAllParents,
+    getAllParents, deleteCollectionAttachment,
 } from '../api';
 import { toast } from 'sonner';
 import {
@@ -38,6 +38,7 @@ import {
     ScrollText,
     Pencil,
     Lock,
+    Trash2
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
@@ -89,7 +90,15 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     const [uploadCollection, setUploadCollection] = useState<Collection | null>(null);
     const [attachmentsByCollection, setAttachmentsByCollection] = useState<Record<string, CollectionAttachment[]>>({});
 
+    const [attachmentToDelete, setAttachmentToDelete] = useState<{
+        collectionId: string;
+        attachment: CollectionAttachment;
+    } | null>(null);
+
     const IMG = 'https://picsum.photos/300/200';
+
+    const byCreatedAtDesc = (a: { createdAt?: string }, b: { createdAt?: string }) =>
+        (new Date(b.createdAt ?? 0).getTime() || 0) - (new Date(a.createdAt ?? 0).getTime() || 0);
 
     useEffect(() => {
         void loadData();
@@ -178,6 +187,33 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         setIsCreateDialogOpen(true);
     };
 
+    const handleDeleteAttachment = async () => {
+        if (!attachmentToDelete) return;
+
+        try {
+            await deleteCollectionAttachment(
+                attachmentToDelete.collectionId,
+                attachmentToDelete.attachment.id
+            );
+
+            toast.success(`Deleted: ${attachmentToDelete.attachment.filename}`);
+
+            setAttachmentsByCollection((prev) => {
+                const list = prev[attachmentToDelete.collectionId] ?? [];
+                return {
+                    ...prev,
+                    [attachmentToDelete.collectionId]: list.filter((x) => x.id !== attachmentToDelete.attachment.id),
+                };
+            });
+        } catch (e: any) {
+            console.error(e);
+            toast.error(e?.message || "Delete failed");
+        } finally {
+            setAttachmentToDelete(null);
+        }
+    };
+
+
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -248,6 +284,19 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     };
 
     const handleAttachmentClick = (collection: Collection) => {
+        if (!collection.active) {
+            toast.error("Collection is closed. You can't upload attachments.");
+            return;
+        }
+        if (isCollectionBlocked(collection)) {
+            toast.error("Collection is blocked. You can't upload attachments.");
+            return;
+        }
+        if (!isTreasurer(collection.classId)) {
+            toast.error("Only treasurer can upload attachments.");
+            return;
+        }
+
         setUploadCollection(collection);
         setSelectedFile(null);
         fileInputRef.current?.click();
@@ -463,7 +512,8 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     const getPaymentHistory = (collectionId: string) => {
         return payments
             .filter((p) => p.collectionId === collectionId)
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            .slice()
+            .sort(byCreatedAtDesc);
     };
 
     const isTreasurer = (classId: string) => {
@@ -646,21 +696,18 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                             <Card key={collection.id}>
                                                 <CardHeader className="flex flex-col pt-4 justify-between">
                                                     <CardDescription className="flex text-sm justify-between w-full">
-                                                        <div className="flex gap-4 flex-wrap">
-                                                            <span>Status: Active</span>
-                                                            <span>IBAN: {collection.iban}</span>
-                                                        </div>
-                                                        {isTreasurer(collection.classId) &&
-                                                            !isCollectionBlocked(collection) &&
-                                                            collection.active && (
-                                                                <Button
-                                                                    variant="outline"
-                                                                    className="mb-2"
-                                                                    onClick={() => handleEditClick(collection)}
-                                                                >
+                                                        <div className="text-muted-foreground flex text-sm justify-between w-full">
+                                                            <div className="flex gap-4 flex-wrap">
+                                                                <span>Status: Active</span>
+                                                                <span>IBAN: {collection.iban}</span>
+                                                            </div>
+
+                                                            {isTreasurer(collection.classId) && !isCollectionBlocked(collection) && collection.active && (
+                                                                <Button variant="outline" className="mb-2" onClick={() => handleEditClick(collection)}>
                                                                     <Pencil className="mr-2 h-4 w-4" /> Edit
                                                                 </Button>
                                                             )}
+                                                        </div>
                                                     </CardDescription>
                                                     <div className="flex items-start justify-between w-full gap-4">
                                                         <div className="flex-1">
@@ -771,14 +818,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 </Button>
                                                             )}
                                                         </div>
-                                                        {isTreasurer(collection.classId) && (
+                                                        {isTreasurer(collection.classId) && collection.active && !isCollectionBlocked(collection) && (
                                                             <Button
                                                                 variant="outline"
-                                                                disabled={isCollectionBlocked(collection)}
-                                                                onClick={() => {
-                                                                    if (isCollectionBlocked(collection)) return;
-                                                                    handleAttachmentClick(collection);
-                                                                }}
+                                                                onClick={() => handleAttachmentClick(collection)}
                                                             >
                                                                 <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
                                                             </Button>
@@ -824,7 +867,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             ) : (
                                                                 <div className="space-y-4 border rounded-lg p-4">
                                                                     {paymentHistory
-                                                                        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
                                                                         .map((payment) => {
                                                                             const isDeposit = !payment.madeByParentId;
                                                                             const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
@@ -838,7 +880,9 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                                 >
                                                                                     <div className="flex flex-col pr-4">
                                                                                        <p className="text-sm text-muted-foreground">
-                                                                                            {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                           {payment.createdAt
+                                                                                               ? new Date(payment.createdAt).toLocaleDateString()
+                                                                                               : "-"}
                                                                                         </p>
                                                                                         <p className="mt-1">
                                                                                             <span className="font-semibold">{parentName}</span>
@@ -927,8 +971,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                                 <TableHead>Type</TableHead>
                                                                                 <TableHead>Size</TableHead>
                                                                                 <TableHead>Open</TableHead>
+                                                                                {isTreasurer(collection.classId) && <TableHead className="text-right">Actions</TableHead>}
                                                                             </TableRow>
                                                                         </TableHeader>
+
                                                                         <TableBody>
                                                                             {attachments.map((a) => (
                                                                                 <TableRow key={a.id}>
@@ -936,18 +982,27 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                                     <TableCell>{a.contentType || "-"}</TableCell>
                                                                                     <TableCell>{(a.size / 1024).toFixed(2)} KB</TableCell>
                                                                                     <TableCell>
-                                                                                        <a
-                                                                                            className="underline"
-                                                                                            href={resolveAvatarUrl(a.url)}
-                                                                                            target="_blank"
-                                                                                            rel="noreferrer"
-                                                                                        >
+                                                                                        <a className="underline" href={resolveAvatarUrl(a.url)} target="_blank" rel="noreferrer">
                                                                                             Open
                                                                                         </a>
                                                                                     </TableCell>
+
+                                                                                    {isTreasurer(collection.classId) && (
+                                                                                        <TableCell className="text-right">
+                                                                                            <Button
+                                                                                                variant="destructive"
+                                                                                                size="sm"
+                                                                                                onClick={() => setAttachmentToDelete({ collectionId: collection.id, attachment: a })}
+                                                                                            >
+                                                                                                <Trash2 className="h-4 w-4 mr-2" />
+                                                                                                Delete
+                                                                                            </Button>
+                                                                                        </TableCell>
+                                                                                    )}
                                                                                 </TableRow>
                                                                             ))}
                                                                         </TableBody>
+
                                                                     </Table>
                                                                 </div>
                                                             )}
@@ -1091,7 +1146,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
                                                             {paymentHistory
-                                                                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
                                                                 .map((payment) => {
                                                                     const isDeposit = !payment.madeByParentId;
                                                                     const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
@@ -1180,7 +1234,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                         <TabsContent value="attachments" className="space-y-4">
                                                             {attachments.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
-                                                                    No attachments found
+                                                                    No attachments added yet.
                                                                 </p>
                                                             ) : (
                                                                 <div className="border rounded-lg overflow-hidden">
@@ -1188,21 +1242,26 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                         <TableHeader>
                                                                             <TableRow>
                                                                                 <TableHead>Attachment</TableHead>
+                                                                                <TableHead>Type</TableHead>
                                                                                 <TableHead>Size</TableHead>
-                                                                                <TableHead>Download</TableHead>
+                                                                                <TableHead>Open</TableHead>
                                                                             </TableRow>
                                                                         </TableHeader>
                                                                         <TableBody>
-                                                                            {attachments.map((payment) => (
-                                                                                <TableRow key={payment.id}>
+                                                                            {attachments.map((a) => (
+                                                                                <TableRow key={a.id}>
+                                                                                    <TableCell className="font-medium">{a.filename}</TableCell>
+                                                                                    <TableCell>{a.contentType || "-"}</TableCell>
+                                                                                    <TableCell>{(a.size / 1024).toFixed(2)} KB</TableCell>
                                                                                     <TableCell>
-                                                                                        {"Attachment Name"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {"Attachment Size"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        <LucideDownload></LucideDownload>
+                                                                                        <a
+                                                                                            className="underline"
+                                                                                            href={resolveAvatarUrl(a.url)}
+                                                                                            target="_blank"
+                                                                                            rel="noreferrer"
+                                                                                        >
+                                                                                            Open
+                                                                                        </a>
                                                                                     </TableCell>
                                                                                 </TableRow>
                                                                             ))}
@@ -1485,6 +1544,26 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                 actionVariant="destructive"
                 cancelText="Cancel"
             />
+
+            <ReusableAlertDialog
+                open={!!attachmentToDelete}
+                onOpenChange={() => setAttachmentToDelete(null)}
+                title="Delete attachment?"
+                description={
+                    <>
+                        Are you sure you want to delete:
+                        <span className="font-bold text-foreground ml-1">
+                {attachmentToDelete?.attachment.filename}
+              </span>
+                        ?
+                    </>
+                }
+                actionText="Delete"
+                onAction={handleDeleteAttachment}
+                actionVariant="destructive"
+                cancelText="Cancel"
+            />
+
         </div>
     );
 }
