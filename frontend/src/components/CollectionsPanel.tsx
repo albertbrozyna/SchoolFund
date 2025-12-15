@@ -419,8 +419,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
 
         const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
 
-
-
         const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
         const collectionWithdrawals = withdrawals.filter((w) => w.collectionId === collection.id);
@@ -764,8 +762,8 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
                                                         </Button>
                                                         <Button
-                                                            onClick={() =>
-                                                                generateCollectionPDF(
+                                                            onClick={async () =>
+                                                                await generateCollectionPDF(
                                                                     collection,
                                                                     payments.filter(
                                                                         (p) => p.collectionId === collection.id,
@@ -1042,8 +1040,8 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
 
                                                     <div className="flex justify-between w-full flex-wrap gap-2">
                                                         <Button
-                                                            onClick={() =>
-                                                                generateCollectionPDF(
+                                                            onClick={async () =>
+                                                                await generateCollectionPDF(
                                                                     collection,
                                                                     payments.filter(
                                                                         (p) => p.collectionId === collection.id,
@@ -1216,7 +1214,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                             >
                                 Pay for child
                             </Button>
-                            <Button
+                            {isTreasurer(selectedCollection?.classId) && <Button
                                 type="button"
                                 variant={depositType === 'collection' ? 'default' : 'ghost'}
                                 onClick={() => setDepositType('collection')}
@@ -1224,6 +1222,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                             >
                                 Deposit
                             </Button>
+                            }
                         </div>
 
                         <div className="space-y-2">
@@ -1302,14 +1301,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                     </DialogHeader>
                     <form onSubmit={handleMakeWithdrawal} className="space-y-4">
                         <div className="flex justify-center bg-gray-100 rounded-lg p-1">
-                            <Button
-                                type="button"
-                                variant={withdrawType === 'child' ? 'default' : 'ghost'}
-                                onClick={() => setWithdrawType('child')}
-                                className="flex-1"
-                            >
-                                Withdraw for child
-                            </Button>
                             <Button
                                 type="button"
                                 variant={withdrawType === 'collection' ? 'default' : 'ghost'}
