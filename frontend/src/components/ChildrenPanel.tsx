@@ -475,7 +475,7 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
                                                     const colPayments = await getPaymentsForCollection(col.id);
                                                     payments.push(...colPayments.filter(p => p.childId === child.id));
                                                 }
-                                                generateChildPDF(
+                                                await generateChildPDF(
                                                     child,
                                                     currentParent,
                                                     classData,
