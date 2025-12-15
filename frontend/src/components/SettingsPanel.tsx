@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Parent } from "../api/types";
-import { toast } from "sonner";
-import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
-import { Button } from "./ui/button";
+import React, {useEffect, useState} from "react";
+import {Parent} from "../api/types";
+import {toast} from "sonner";
+import {Card, CardDescription, CardHeader, CardTitle} from "./ui/card";
+import {Avatar, AvatarFallback, AvatarImage} from "./ui/avatar";
+import {Button} from "./ui/button";
 import {
     Dialog,
     DialogContent,
@@ -11,18 +11,18 @@ import {
     DialogTitle,
     DialogDescription
 } from "./ui/dialog";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { changePassword, updateParentProfile } from "../api";
-import { useUser } from "../context/UserContext";
-import { Camera } from "lucide-react";
+import {Input} from "./ui/input";
+import {Label} from "./ui/label";
+import {changePassword, updateParentProfile} from "../api";
+import {useUser} from "../context/UserContext";
+import {Camera} from "lucide-react";
 import {resolveAvatarUrl} from "../api/image";
 
 interface SettingsPanelProps {
     currentParent: Parent;
 }
 
-export function SettingsPanel({ currentParent }: SettingsPanelProps) {
+export function SettingsPanel({currentParent}: SettingsPanelProps) {
     const [email, setEmail] = useState(currentParent.email);
     const [dateOfBirth, setDateOfBirth] = useState(currentParent.dateOfBirth || "");
     const [phone, setPhone] = useState(currentParent.phone || "");
@@ -37,7 +37,7 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
     const [editFirstName, setEditFirstName] = useState("");
     const [editLastName, setEditLastName] = useState("");
 
-    const { parent, setParent } = useUser();
+    const {parent, setParent} = useUser();
 
     useEffect(() => {
         const [first, ...lastParts] = currentParent.name.split(" ");
@@ -148,8 +148,8 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
 
                             {/* SHOW UPDATED AVATAR */}
                             <Avatar className="w-48 h-48">
-                                <AvatarImage src={resolveAvatarUrl(parent?.avatar)} />
-                                <AvatarFallback>{parent?.name?.[0]}</AvatarFallback>
+                                <AvatarImage src={resolveAvatarUrl(parent?.avatar)}/>
+                                <AvatarFallback className="text-5xl">{parent?.name?.[0]}</AvatarFallback>
                             </Avatar>
 
                             {/* CAMERA BUTTON */}
@@ -165,7 +165,7 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                                     transition
                                 "
                             >
-                                <Camera className="w-5 h-5" />
+                                <Camera className="w-5 h-5"/>
                             </button>
 
                             {/* HIDDEN FILE INPUT */}
@@ -202,32 +202,36 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Edit Profile</DialogTitle>
+                        <DialogDescription>
+                            Update your personal information.
+                        </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSaveProfile} className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                            <div>
+                            <div className="space-y-2">
                                 <Label>First Name</Label>
-                                <Input value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} />
+                                <Input value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)}/>
                             </div>
-                            <div>
+                            <div className="space-y-2">
                                 <Label>Last Name</Label>
-                                <Input value={editLastName} onChange={(e) => setEditLastName(e.target.value)} />
+                                <Input value={editLastName} onChange={(e) => setEditLastName(e.target.value)}/>
                             </div>
                         </div>
-
-                        <Label>Email</Label>
-                        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
+                        <div className="space-y-2">
+                            <Label>Email</Label>
+                            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 space-y-2">
+                            <div className="space-y-2">
                                 <Label>Date of Birth</Label>
-                                <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                                <Input type="date" value={dateOfBirth}
+                                       onChange={(e) => setDateOfBirth(e.target.value)}/>
                             </div>
 
-                            <div>
+                            <div className="space-y-2">
                                 <Label>Phone</Label>
-                                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+                                <Input value={phone} onChange={(e) => setPhone(e.target.value)}/>
                             </div>
                         </div>
 
@@ -246,19 +250,22 @@ export function SettingsPanel({ currentParent }: SettingsPanelProps) {
                     </DialogHeader>
 
                     <form onSubmit={handleChangePassword} className="space-y-4">
-                        <div>
+                        <div className="space-y-2">
                             <Label>Current Password</Label>
-                            <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                            <Input type="password" value={currentPassword}
+                                   onChange={(e) => setCurrentPassword(e.target.value)}/>
                         </div>
 
-                        <div>
+                        <div className="space-y-2">
                             <Label>New Password</Label>
-                            <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                            <Input type="password" value={newPassword}
+                                   onChange={(e) => setNewPassword(e.target.value)}/>
                         </div>
 
-                        <div>
+                        <div className="space-y-2">
                             <Label>Confirm New Password</Label>
-                            <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                            <Input type="password" value={confirmPassword}
+                                   onChange={(e) => setConfirmPassword(e.target.value)}/>
                         </div>
 
                         <Button className="w-full mt-4" type="submit">

@@ -666,7 +666,7 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
                                                             getPaymentsForCollection(collection.id),
                                                         ]);
 
-                                                        generateCollectionPDF(collection, payments, childrenForClass);
+                                                        await generateCollectionPDF(collection, payments, childrenForClass);
                                                     } catch (err: any) {
                                                         toast.error(err.message || 'Failed to generate report');
                                                     }

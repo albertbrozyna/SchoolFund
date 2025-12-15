@@ -76,7 +76,7 @@ export function ClassStudents({ currentParent }: ClassStudentsProps) {
 
     const parent = parents[child.parentId];
 
-    generateChildPDF(
+    await generateChildPDF(
         child,
         parent!,
         classData,
