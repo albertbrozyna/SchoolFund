@@ -867,10 +867,10 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                             collection.active &&
                                                             !isCollectionBlocked(collection) && (
                                                                 <Button
-                                                                    variant="outline"
-                                                                    onClick={() => handleEditClick(collection)}
+                                                                    variant="destructive"
+                                                                    onClick={() => setCollectionToClose(collection)}
                                                                 >
-                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                                    Close Collection
                                                                 </Button>
                                                             )}
                                                     </div>
