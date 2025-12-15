@@ -269,6 +269,12 @@ export async function uploadCollectionAttachment(collectionId: string, file: Fil
     return apiUpload<CollectionAttachment>(`/api/collections/${collectionId}/attachments`, form);
 }
 
+export const deleteCollectionAttachment = (collectionId: string, attachmentId: string) =>
+    apiFetch<void>(`/api/collections/${collectionId}/attachments/${attachmentId}`, {
+        method: "DELETE",
+    });
+
+
 // --- PAYMENTS / WITHDRAWALS ---
 
 export interface CreatePaymentRequest {

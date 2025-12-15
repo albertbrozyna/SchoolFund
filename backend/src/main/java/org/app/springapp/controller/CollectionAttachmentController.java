@@ -41,4 +41,21 @@ public class CollectionAttachmentController {
 
         return attachmentService.upload(collectionId, parentId, file);
     }
+
+    @DeleteMapping("/{collectionId}/attachments/{attachmentId}")
+    public void delete(
+            @PathVariable String collectionId,
+            @PathVariable String attachmentId
+    ) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
+        }
+
+        String parentEmail = auth.getName();
+        String parentId = parentService.getByEmail(parentEmail).getId();
+
+        attachmentService.delete(collectionId, attachmentId, parentId);
+    }
 }

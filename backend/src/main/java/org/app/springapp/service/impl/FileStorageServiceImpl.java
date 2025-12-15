@@ -75,12 +75,15 @@ public class FileStorageServiceImpl implements FileStorageService {
                 basePath = avatarsPath;
             } else if (url.startsWith("/uploads/collections/")) {
                 basePath = collectionsPath;
+            } else if (url.startsWith("/uploads/collection-attachments/")) {
+                basePath = attachmentsBasePath;
             } else {
                 return;
             }
 
             String filename = url.replace("/uploads/avatars/", "")
-                    .replace("/uploads/collections/", "");
+                    .replace("/uploads/collections/", "")
+                    .replace("/uploads/collection-attachments/", "");
 
             File file = new File(basePath + filename);
 

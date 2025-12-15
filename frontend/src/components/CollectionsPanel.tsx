@@ -25,8 +25,7 @@ import {
     getWithdrawalsForCollection,
     createPayment,
     createWithdrawal,
-    getAllParents,
-    deleteCollection,
+    getAllParents, deleteCollectionAttachment, deleteCollection,
 } from '../api';
 import { toast } from 'sonner';
 import {
@@ -95,7 +94,15 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
     const [uploadCollection, setUploadCollection] = useState<Collection | null>(null);
     const [attachmentsByCollection, setAttachmentsByCollection] = useState<Record<string, CollectionAttachment[]>>({});
 
+    const [attachmentToDelete, setAttachmentToDelete] = useState<{
+        collectionId: string;
+        attachment: CollectionAttachment;
+    } | null>(null);
+
     const IMG = 'https://picsum.photos/300/200';
+
+    const byCreatedAtDesc = (a: { createdAt?: string }, b: { createdAt?: string }) =>
+        (new Date(b.createdAt ?? 0).getTime() || 0) - (new Date(a.createdAt ?? 0).getTime() || 0);
 
     useEffect(() => {
         void loadData();
@@ -205,6 +212,33 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
         setIsCreateDialogOpen(true);
     };
 
+    const handleDeleteAttachment = async () => {
+        if (!attachmentToDelete) return;
+
+        try {
+            await deleteCollectionAttachment(
+                attachmentToDelete.collectionId,
+                attachmentToDelete.attachment.id
+            );
+
+            toast.success(`Deleted: ${attachmentToDelete.attachment.filename}`);
+
+            setAttachmentsByCollection((prev) => {
+                const list = prev[attachmentToDelete.collectionId] ?? [];
+                return {
+                    ...prev,
+                    [attachmentToDelete.collectionId]: list.filter((x) => x.id !== attachmentToDelete.attachment.id),
+                };
+            });
+        } catch (e: any) {
+            console.error(e);
+            toast.error(e?.message || "Delete failed");
+        } finally {
+            setAttachmentToDelete(null);
+        }
+    };
+
+
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -275,6 +309,19 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
     };
 
     const handleAttachmentClick = (collection: Collection) => {
+        if (!collection.active) {
+            toast.error("Collection is closed. You can't upload attachments.");
+            return;
+        }
+        if (isCollectionBlocked(collection)) {
+            toast.error("Collection is blocked. You can't upload attachments.");
+            return;
+        }
+        if (!isTreasurer(collection.classId)) {
+            toast.error("Only treasurer can upload attachments.");
+            return;
+        }
+
         setUploadCollection(collection);
         setSelectedFile(null);
         fileInputRef.current?.click();
@@ -488,7 +535,8 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
     const getPaymentHistory = (collectionId: string) => {
         return payments
             .filter((p) => p.collectionId === collectionId)
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            .slice()
+            .sort(byCreatedAtDesc);
     };
 
     const isTreasurer = (classId: string) => {
@@ -671,35 +719,18 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                             <Card key={collection.id}>
                                                 <CardHeader className="flex flex-col pt-4 justify-between">
                                                     <CardDescription className="flex text-sm justify-between w-full">
-                                                        <div className="flex gap-4 flex-wrap">
-                                                            <span>Status: Active</span>
-                                                            <span>IBAN: {collection.iban}</span>
-                                                        </div>
-                                                        {isTreasurer(collection.classId) &&
-                                                            !isCollectionBlocked(collection) && (
-                                                                <>
-                                                                    {collection.active && !isCollectionBlocked(collection) && (
-                                                                        <Button
-                                                                            variant="secondary"
-                                                                            onClick={() => setCollectionToClose(collection)}
-                                                                        >
-                                                                            Close Collection
-                                                                        </Button>
-                                                                    )}
-                                                                    
-                                                                    {/* Przycisk Delete Collection */}
-                                                                    <Button
-                                                                        variant="destructive"
-                                                                        size="icon"
-                                                                        onClick={() => {
-                                                                            setCollectionToDelete(collection);
-                                                                        }}
-                                                                        title="Delete Collection (Refunds funds)"
-                                                                    >
-                                                                        <Trash2 className="h-4 w-4" />
-                                                                    </Button>
-                                                                </>
+                                                        <div className="text-muted-foreground flex text-sm justify-between w-full">
+                                                            <div className="flex gap-4 flex-wrap">
+                                                                <span>Status: Active</span>
+                                                                <span>IBAN: {collection.iban}</span>
+                                                            </div>
+
+                                                            {isTreasurer(collection.classId) && !isCollectionBlocked(collection) && collection.active && (
+                                                                <Button variant="outline" className="mb-2" onClick={() => handleEditClick(collection)}>
+                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                                </Button>
                                                             )}
+                                                        </div>
                                                     </CardDescription>
                                                     <div className="flex items-start justify-between w-full gap-4">
                                                         <div className="flex-1">
@@ -810,14 +841,10 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                 </Button>
                                                             )}
                                                         </div>
-                                                        {isTreasurer(collection.classId) && (
+                                                        {isTreasurer(collection.classId) && collection.active && !isCollectionBlocked(collection) && (
                                                             <Button
                                                                 variant="outline"
-                                                                disabled={isCollectionBlocked(collection)}
-                                                                onClick={() => {
-                                                                    if (isCollectionBlocked(collection)) return;
-                                                                    handleAttachmentClick(collection);
-                                                                }}
+                                                                onClick={() => handleAttachmentClick(collection)}
                                                             >
                                                                 <Paperclip className="mr-2 h-4 w-4" /> Upload Attachment
                                                             </Button>
@@ -862,7 +889,6 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                             ) : (
                                                                 <div className="space-y-4 border rounded-lg p-4">
                                                                     {paymentHistory
-                                                                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                                                                         .map((payment) => {
                                                                             const isDeposit = !payment.madeByParentId;
                                                                             const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
@@ -875,8 +901,10 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                                     className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
                                                                                 >
                                                                                     <div className="flex flex-col pr-4">
-                                                                                        <p className="text-sm text-muted-foreground">
-                                                                                            {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                       <p className="text-sm text-muted-foreground">
+                                                                                           {payment.createdAt
+                                                                                               ? new Date(payment.createdAt).toLocaleDateString()
+                                                                                               : "-"}
                                                                                         </p>
                                                                                         <p className="mt-1">
                                                                                             <span className="font-semibold">{parentName}</span>
@@ -964,8 +992,10 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                                 <TableHead>Type</TableHead>
                                                                                 <TableHead>Size</TableHead>
                                                                                 <TableHead>Open</TableHead>
+                                                                                {isTreasurer(collection.classId) && <TableHead className="text-right">Actions</TableHead>}
                                                                             </TableRow>
                                                                         </TableHeader>
+
                                                                         <TableBody>
                                                                             {attachments.map((a) => (
                                                                                 <TableRow key={a.id}>
@@ -973,18 +1003,27 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                                     <TableCell>{a.contentType || "-"}</TableCell>
                                                                                     <TableCell>{(a.size / 1024).toFixed(2)} KB</TableCell>
                                                                                     <TableCell>
-                                                                                        <a
-                                                                                            className="underline"
-                                                                                            href={resolveAvatarUrl(a.url)}
-                                                                                            target="_blank"
-                                                                                            rel="noreferrer"
-                                                                                        >
+                                                                                        <a className="underline" href={resolveAvatarUrl(a.url)} target="_blank" rel="noreferrer">
                                                                                             Open
                                                                                         </a>
                                                                                     </TableCell>
+
+                                                                                    {isTreasurer(collection.classId) && (
+                                                                                        <TableCell className="text-right">
+                                                                                            <Button
+                                                                                                variant="destructive"
+                                                                                                size="sm"
+                                                                                                onClick={() => setAttachmentToDelete({ collectionId: collection.id, attachment: a })}
+                                                                                            >
+                                                                                                <Trash2 className="h-4 w-4 mr-2" />
+                                                                                                Delete
+                                                                                            </Button>
+                                                                                        </TableCell>
+                                                                                    )}
                                                                                 </TableRow>
                                                                             ))}
                                                                         </TableBody>
+
                                                                     </Table>
                                                                 </div>
                                                             )}
@@ -1125,59 +1164,50 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
-                                                            {paymentHistory.length === 0 ? (
-                                                                <p className="text-center text-muted-foreground py-8">
-                                                                    No payments yet
-                                                                </p>
-                                                            ) : (
-                                                                <div className="space-y-4 border rounded-lg p-4">
-                                                                    {paymentHistory
-                                                                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-                                                                        .map((payment) => {
-                                                                            const isDeposit = !payment.madeByParentId;
-                                                                            const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
-                                                                            const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
-                                                                            const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
+                                                            {paymentHistory
+                                                                .map((payment) => {
+                                                                    const isDeposit = !payment.madeByParentId;
+                                                                    const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
+                                                                    const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
+                                                                    const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
 
-                                                                            return (
-                                                                                <div
-                                                                                    key={payment.id}
-                                                                                    className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
-                                                                                >
-                                                                                    <div className="flex flex-col pr-4">
-                                                                                        <p className="text-sm text-muted-foreground">
-                                                                                            {new Date(payment.createdAt).toLocaleDateString()}
-                                                                                        </p>
-                                                                                        <p className="mt-1">
-                                                                                            <span className="font-semibold">{parentName}</span>
-                                                                                            {isDeposit
-                                                                                                ? ` deposited funds `
-                                                                                                : ` withdrew funds `
-                                                                                            }
-                                                                                            {payment.childId ? (
-                                                                                                <>
-                                                                                                    for <span className="font-semibold">{getChildName(payment.childId)}</span>
-                                                                                                </>
-                                                                                            ) : (
-                                                                                                `from the general fund`
-                                                                                            )}
-                                                                                        </p>
+                                                                    return (
+                                                                        <div
+                                                                            key={payment.id}
+                                                                            className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
+                                                                        >
+                                                                            <div className="flex flex-col pr-4">
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                </p>
+                                                                                <p className="mt-1">
+                                                                                    <span className="font-semibold">{parentName}</span>
+                                                                                    {isDeposit
+                                                                                        ? ` deposited funds `
+                                                                                        : ` withdrew funds `
+                                                                                    }
+                                                                                    {payment.childId ? (
+                                                                                        <>
+                                                                                            for <span className="font-semibold">{getChildName(payment.childId)}</span>
+                                                                                        </>
+                                                                                    ) : (
+                                                                                        `from the general fund`
+                                                                                    )}
+                                                                                </p>
 
-                                                                                        {payment.description && (
-                                                                                            <p className="text-xs text-gray-500 mt-1 italic">
-                                                                                                "{payment.description}"
-                                                                                            </p>
-                                                                                        )}
-                                                                                    </div>
+                                                                                {payment.description && (
+                                                                                    <p className="text-xs text-gray-500 mt-1 italic">
+                                                                                        "{payment.description}"
+                                                                                    </p>
+                                                                                )}
+                                                                            </div>
 
-                                                                                    <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
-                                                                                        {amountText}
-                                                                                    </div>
-                                                                                </div>
-                                                                            );
-                                                                        })}
-                                                                </div>
-                                                            )}
+                                                                            <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
+                                                                                {amountText}
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })}
                                                         </TabsContent>
                                                         <TabsContent value="children" className="space-y-3">
                                                             {childrenInClass.map((child) => {
@@ -1223,7 +1253,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                         <TabsContent value="attachments" className="space-y-4">
                                                             {attachments.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
-                                                                    No attachments found
+                                                                    No attachments added yet.
                                                                 </p>
                                                             ) : (
                                                                 <div className="border rounded-lg overflow-hidden">
@@ -1231,21 +1261,26 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                         <TableHeader>
                                                                             <TableRow>
                                                                                 <TableHead>Attachment</TableHead>
+                                                                                <TableHead>Type</TableHead>
                                                                                 <TableHead>Size</TableHead>
-                                                                                <TableHead>Download</TableHead>
+                                                                                <TableHead>Open</TableHead>
                                                                             </TableRow>
                                                                         </TableHeader>
                                                                         <TableBody>
-                                                                            {attachments.map((payment: any) => (
-                                                                                <TableRow key={payment.id}>
+                                                                            {attachments.map((a) => (
+                                                                                <TableRow key={a.id}>
+                                                                                    <TableCell className="font-medium">{a.filename}</TableCell>
+                                                                                    <TableCell>{a.contentType || "-"}</TableCell>
+                                                                                    <TableCell>{(a.size / 1024).toFixed(2)} KB</TableCell>
                                                                                     <TableCell>
-                                                                                        {"Attachment Name"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        {"Attachment Size"}
-                                                                                    </TableCell>
-                                                                                    <TableCell>
-                                                                                        Download
+                                                                                        <a
+                                                                                            className="underline"
+                                                                                            href={resolveAvatarUrl(a.url)}
+                                                                                            target="_blank"
+                                                                                            rel="noreferrer"
+                                                                                        >
+                                                                                            Open
+                                                                                        </a>
                                                                                     </TableCell>
                                                                                 </TableRow>
                                                                             ))}
@@ -1530,101 +1565,25 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                 cancelText="Cancel"
             />
 
-           {/* --- Dialog for DELETING collection --- */}
             <ReusableAlertDialog
-                open={!!collectionToDelete}
-                onOpenChange={() => setCollectionToDelete(null)}
-                title="Delete Collection"
-                actionVariant="destructive"
-                
-                // LOGIKA PRZYCISKU:
-                // 1. Sprawdzamy statystyki
-                // 2. Jeśli brakuje środków (available < totalPaid) -> zwracamy null/undefined (przycisk znika)
-                // 3. W przeciwnym razie ustawiamy odpowiedni tekst
-                actionText={
-                    collectionToDelete && (() => {
-                        const stats = getCollectionStats(collectionToDelete);
-                        // Jeśli brakuje pieniędzy na zwroty -> ukrywamy przycisk (null)
-                        if (stats.available < stats.totalPaid) return null; 
-                        
-                        // Jeśli są środki na zwrot -> tekst o zwrocie
-                        if (stats.available > 0) return "Refund & Delete";
-                        
-                        // Standardowe usuwanie
-                        return "Delete";
-                    })()
-                }
-                
-                // LOGIKA AKCJI:
-                // Jeśli brakuje środków -> undefined (funkcja się nie wykona/przycisk się nie wyrenderuje)
-                onAction={
-                    collectionToDelete && getCollectionStats(collectionToDelete).available < getCollectionStats(collectionToDelete).totalPaid
-                        ? undefined 
-                        : handleDeleteCollection
-                }
-                
-                cancelText="Cancel"
+                open={!!attachmentToDelete}
+                onOpenChange={() => setAttachmentToDelete(null)}
+                title="Delete attachment?"
                 description={
-                    <div className="space-y-2">
-                        <p>
-                            Are you sure you want to delete the collection:
-                            <span className="font-bold text-foreground ml-1">
-                                {collectionToDelete?.name}
-                            </span>?
-                        </p>
-                        {collectionToDelete && (() => {
-                            const stats = getCollectionStats(collectionToDelete);
-                            
-                            // WARUNEK: Za mało pieniędzy (Deficyt)
-                            if (stats.available < stats.totalPaid) {
-                                const missingAmount = stats.totalPaid - stats.available;
-                                return (
-                                    <div className="bg-red-50 text-red-900 p-3 rounded-md text-sm border border-red-200 mt-2">
-                                        <p className="font-bold flex items-center gap-2 mb-1">
-                                            <AlertTriangle className="w-4 h-4 text-red-600" /> 
-                                            Insufficient Funds!
-                                        </p>
-                                        <p>
-                                            Parents contributed <b>${stats.totalPaid.toFixed(2)}</b>, but only <b>${stats.available.toFixed(2)}</b> remains.
-                                        </p>
-                                        <p className="mt-2 text-red-800">
-                                            You are missing <b>${missingAmount.toFixed(2)}</b>. 
-                                            You cannot delete this collection because you cannot fully refund the parents. 
-                                            Please deposit the missing funds first.
-                                        </p>
-                                    </div>
-                                );
-                            } 
-                            
-                            // WARUNEK: Jest nadwyżka (Zwrot)
-                            else if (stats.available > 0) {
-                                return (
-                                    <div className="bg-blue-50 text-blue-800 p-3 rounded-md text-sm border border-blue-200 mt-2">
-                                        <p className="font-semibold flex items-center gap-2">
-                                            <Wallet className="w-4 h-4" /> Refund Info:
-                                        </p>
-                                        <p>
-                                            There is <b>${stats.available.toFixed(2)}</b> remaining in this collection.
-                                        </p>
-                                        <p className="mt-1">
-                                            Deleting this collection will automatically <b>refund this money</b> to the parents' balances based on their contributions.
-                                        </p>
-                                    </div>
-                                );
-                            } 
-                            
-                            // WARUNEK: Saldo zero
-                            else {
-                                return (
-                                    <div className="text-red-600 text-sm mt-2">
-                                        <p>This action cannot be undone. All history regarding this collection will be lost.</p>
-                                    </div>
-                                );
-                            }
-                        })()}
-                    </div>
+                    <>
+                        Are you sure you want to delete:
+                        <span className="font-bold text-foreground ml-1">
+                {attachmentToDelete?.attachment.filename}
+              </span>
+                        ?
+                    </>
                 }
+                actionText="Delete"
+                onAction={handleDeleteAttachment}
+                actionVariant="destructive"
+                cancelText="Cancel"
             />
+
         </div>
     );
 }
