@@ -1,4 +1,5 @@
-import { apiFetch, setAccessToken } from './client';
+import {apiFetch, apiUpload, setAccessToken} from './client';
+import type { CollectionAttachment } from "./types";
 import type {
     AuthResponse,
     Parent,
@@ -9,7 +10,6 @@ import type {
     Payment,
     PendingApproval,
 } from './types';
-import {useState} from "react";
 
 // --- AUTH ---
 
@@ -255,6 +255,18 @@ export async function uploadCollectionImage(id: string, base64: string) {
         body: base64,
         headers: { "Content-Type": "text/plain" }
     });
+}
+
+// --- COLLECTION ATTACHMENTS ---
+
+export async function getCollectionAttachments(collectionId: string) {
+    return apiFetch<CollectionAttachment[]>(`/api/collections/${collectionId}/attachments`);
+}
+
+export async function uploadCollectionAttachment(collectionId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return apiUpload<CollectionAttachment>(`/api/collections/${collectionId}/attachments`, form);
 }
 
 // --- PAYMENTS / WITHDRAWALS ---

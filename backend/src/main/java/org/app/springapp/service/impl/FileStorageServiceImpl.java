@@ -2,11 +2,13 @@ package org.app.springapp.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.app.springapp.common.constants.AppConstants;
+import org.app.springapp.dto.StoredFile;
 import org.app.springapp.service.FileStorageService;
 import org.springframework.stereotype.Service;
-
+import org.springframework.web.multipart.MultipartFile;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.nio.file.Files;
 import java.util.Base64;
 import java.util.UUID;
 
@@ -19,6 +21,9 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     private final String collectionsPath =
             System.getProperty("user.dir") + "/" + AppConstants.COLLECTIONS_DIR + "/";
+
+    private final String attachmentsBasePath =
+            System.getProperty("user.dir") + "/" + AppConstants.COLLECTION_ATTACHMENTS_DIR + "/";
 
     @Override
     public String saveBase64Image(String base64) {
@@ -85,6 +90,41 @@ public class FileStorageServiceImpl implements FileStorageService {
 
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    @Override
+    public StoredFile saveCollectionAttachment(String collectionId, MultipartFile file) {
+        try {
+            if (file == null || file.isEmpty()) return null;
+
+            String targetFolder = attachmentsBasePath + collectionId + "/";
+            File dir = new File(targetFolder);
+            if (!dir.exists()) dir.mkdirs();
+
+            String originalName = file.getOriginalFilename() == null ? "file" : file.getOriginalFilename();
+            String ext = "";
+
+            int dot = originalName.lastIndexOf('.');
+            if (dot >= 0 && dot < originalName.length() - 1) ext = originalName.substring(dot + 1);
+
+            String storedName = UUID.randomUUID() + (ext.isBlank() ? "" : "." + ext);
+            File out = new File(targetFolder + storedName);
+
+            Files.write(out.toPath(), file.getBytes());
+
+            String url = "/uploads/collection-attachments/" + collectionId + "/" + storedName;
+
+            return new StoredFile(
+                    storedName,
+                    url,
+                    file.getSize(),
+                    file.getContentType(),
+                    originalName
+            );
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
         }
     }
 }

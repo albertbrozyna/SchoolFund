@@ -1,24 +1,36 @@
 package org.app.springapp.entity;
 
 import jakarta.persistence.*;
-import lombok.*;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.Setter;
 import java.time.LocalDateTime;
 
+@Getter
+@Setter
 @Entity
 @Table(name = "collection_attachments")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class CollectionAttachment {
     @Id
     private String id;
 
+    @NotBlank
     private String collectionId;
+
+    @NotBlank
     private String filename;
+
+    @NotBlank
+    private String storedName;
+
+    @NotBlank
+    private String url;
+
     private String contentType;
+    private long size;
 
-    @Lob
-    private byte[] data;
+    @NotBlank
+    private String uploadedByParentId;
 
-    private LocalDateTime uploadedAt;
+    private LocalDateTime createdAt;
 }
