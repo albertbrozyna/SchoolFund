@@ -5,6 +5,7 @@ import org.app.springapp.repository.*;
 import org.app.springapp.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -13,7 +14,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository depoRepo;
+    private final ParentRepository parentRepository;
     private final WithdrawalRepository withRepo;
+    private  final  ParentService service;
 
     @Override
     public List getAll() {
@@ -28,9 +31,12 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional
     public Payment addPayment(Payment p) {
         if (p.getId() == null)
             p.setId(UUID.randomUUID().toString());
+
+        service.withdraw(p.getPaidByParentId(),p.getAmount());
 
         p.setCreatedAt(LocalDateTime.now());
         return depoRepo.save(p);
