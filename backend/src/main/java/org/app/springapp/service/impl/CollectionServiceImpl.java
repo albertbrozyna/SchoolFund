@@ -6,15 +6,22 @@ import org.app.springapp.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.app.springapp.exception.NotFoundException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class CollectionServiceImpl implements CollectionService {
     private final CollectionRepository repo;
+    private final TransactionRepository transactionRepository;
+    private final WithdrawalRepository withdrawalRepository;
+    private  final  ClassRoomRepository classRoomRepository;
+    private final ParentRepository parentRepository;
     private final FileStorageService fileStorageService;
 
     @Override
@@ -109,4 +116,74 @@ public class CollectionServiceImpl implements CollectionService {
 
         repo.save(c);
     }
+
+    @Override
+    @Transactional
+    public void deleteCollection(String id) {
+        // 1. Pobierz kolekcję
+        Collection collection = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Collection doesn't exist"));
+
+        // 2. Pobierz historię finansową
+        List<Transaction> transactionsForCollection = transactionRepository.findAllByCollectionId(id);
+        List<Withdrawal> withdrawalsFromCollection = withdrawalRepository.findByCollectionId(id);
+
+        // 3. Oblicz sumy
+        double sumTransactions = transactionsForCollection.stream()
+                .mapToDouble(Transaction::getAmount).sum();
+
+        double sumWithdrawals = withdrawalsFromCollection.stream()
+                .mapToDouble(Withdrawal::getAmount).sum();
+
+        // Ile pieniędzy fizycznie zostało w "skarbonce"
+        double currentBalance = sumTransactions - sumWithdrawals;
+
+        // Ile pieniędzy wpłacili rodzice (do zwrotu)
+        double amountToReturnToParents = transactionsForCollection.stream()
+                .filter(t -> "child".equals(t.getDescription()))
+                .mapToDouble(Transaction::getAmount).sum();
+
+        // 4. Walidacja: Czy mamy z czego oddać?
+        // Używamy małej delty (0.01) przy porównywaniu double, żeby uniknąć błędów precyzji
+        if (currentBalance < amountToReturnToParents - 0.01) {
+            throw new RuntimeException("Cannot close collection, spent money exceeds refundable amount.");
+        }
+
+        // 5. Zwróć pieniądze rodzicom
+        for (Transaction transaction : transactionsForCollection) {
+            if ("child".equals(transaction.getDescription())) {
+                // Optymalizacja: W prawdziwym projekcie należałoby pobrać wszystkich rodziców jednym zapytaniem przed pętlą
+                Parent parent = parentRepository.findById(transaction.getParentId())
+                        .orElseThrow(() -> new RuntimeException("Parent doesn't exist for transaction: " + transaction.getId()));
+
+                // Aktualizacja salda
+                parent.setBalance(parent.getBalance() + transaction.getAmount());
+                parentRepository.save(parent);
+
+                // Zmniejszamy pulę dostępnych środków o to, co oddaliśmy
+                currentBalance -= transaction.getAmount();
+            }
+        }
+
+        // 6. Jeśli coś zostało (np. odsetki, nadpłaty nie od "child"), oddaj skarbnikowi
+        if (currentBalance > 0.01) {
+            ClassRoom classRoom = classRoomRepository.findById(collection.getClassId())
+                    .orElseThrow(() -> new RuntimeException("Class doesn't exist"));
+
+            Parent treasurer = parentRepository.findById(classRoom.getTreasurerId())
+                    .orElseThrow(() -> new RuntimeException("Treasurer doesn't exist"));
+
+            treasurer.setBalance(treasurer.getBalance() + currentBalance);
+            parentRepository.save(treasurer);
+        }
+
+        // 7. Sprzątanie relacji (chyba że masz CascadeType.REMOVE w encjach)
+        // Bez tego baza rzuci błąd przy usuwaniu Collection
+        transactionRepository.deleteAll(transactionsForCollection);
+        withdrawalRepository.deleteAll(withdrawalsFromCollection);
+
+        repo.delete(collection);
+    }
+
+
 }

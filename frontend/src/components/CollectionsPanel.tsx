@@ -26,6 +26,7 @@ import {
     createPayment,
     createWithdrawal,
     getAllParents,
+    deleteCollection,
 } from '../api';
 import { toast } from 'sonner';
 import {
@@ -38,18 +39,19 @@ import {
     ScrollText,
     Pencil,
     Lock,
+    Trash2,
+    AlertTriangle
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
-import {resolveAvatarUrl} from "../api/image";
+import { resolveAvatarUrl } from "../api/image";
 
 interface CollectionsPanelProps {
     currentParent: Parent;
     onParentUpdate: (updatedParent: Parent) => void;
 }
 
-
-export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsPanelProps) {
+export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsPanelProps) {
     const [collections, setCollections] = useState<Collection[]>([]);
     const [myClasses, setMyClasses] = useState<Class[]>([]);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
@@ -61,7 +63,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
     const [collectionToClose, setCollectionToClose] = useState<Collection | null>(null);
-
+    
+    // Stan dla usuwania kolekcji
+    const [collectionToDelete, setCollectionToDelete] = useState<Collection | null>(null); 
+    
     const [collectionName, setCollectionName] = useState('');
     const [collectionDescription, setCollectionDescription] = useState('');
     const [selectedClassId, setSelectedClassId] = useState('');
@@ -153,6 +158,27 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
         } catch (err: any) {
             console.error(err);
             toast.error(err?.message || 'Failed to load collections data');
+        }
+    };
+
+    const handleDeleteCollection = async () => {
+        if (!collectionToDelete) return;
+
+        try {
+            await deleteCollection(collectionToDelete.id);
+            // Po pomyślnym usunięciu (backend zwrócił pieniądze i usunął rekord)
+            // musimy odświeżyć stan rodzica, bo mógł dostać zwrot kasy na saldo
+            const updatedParent = await apiFetch<Parent>("/auth/me");
+            onParentUpdate(updatedParent);
+            
+            await loadData();
+            toast.success(`Collection "${collectionToDelete.name}" has been deleted and funds refunded.`);
+        } catch (err: any) {
+            console.error(err);
+            // Wyświetlamy błąd z backendu (np. "Cannot close collection, not enough money...")
+            toast.error(err?.message || 'Failed to delete collection');
+        } finally {
+            setCollectionToDelete(null);
         }
     };
 
@@ -419,8 +445,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
 
         const collectionPayments = payments.filter((p) => p.collectionId === collection.id && !p.madeByParentId && p.childId);
 
-
-
         const totalPaid = collectionPayments.reduce((sum, p) => sum + p.amount, 0);
 
         const collectionWithdrawals = withdrawals.filter((w) => w.collectionId === collection.id);
@@ -633,15 +657,29 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             <span>IBAN: {collection.iban}</span>
                                                         </div>
                                                         {isTreasurer(collection.classId) &&
-                                                            !isCollectionBlocked(collection) &&
-                                                            collection.active && (
-                                                                <Button
-                                                                    variant="outline"
-                                                                    className="mb-2"
-                                                                    onClick={() => handleEditClick(collection)}
-                                                                >
-                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
-                                                                </Button>
+                                                            !isCollectionBlocked(collection) && (
+                                                                <>
+                                                                    {collection.active && !isCollectionBlocked(collection) && (
+                                                                        <Button
+                                                                            variant="secondary"
+                                                                            onClick={() => setCollectionToClose(collection)}
+                                                                        >
+                                                                            Close Collection
+                                                                        </Button>
+                                                                    )}
+                                                                    
+                                                                    {/* Przycisk Delete Collection */}
+                                                                    <Button
+                                                                        variant="destructive"
+                                                                        size="icon"
+                                                                        onClick={() => {
+                                                                            setCollectionToDelete(collection);
+                                                                        }}
+                                                                        title="Delete Collection (Refunds funds)"
+                                                                    >
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                </>
                                                             )}
                                                     </CardDescription>
                                                     <div className="flex items-start justify-between w-full gap-4">
@@ -781,10 +819,10 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             collection.active &&
                                                             !isCollectionBlocked(collection) && (
                                                                 <Button
-                                                                    variant="destructive"
-                                                                    onClick={() => setCollectionToClose(collection)}
+                                                                    variant="outline"
+                                                                    onClick={() => handleEditClick(collection)}
                                                                 >
-                                                                    Close Collection
+                                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
                                                                 </Button>
                                                             )}
                                                     </div>
@@ -795,7 +833,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             <TabsTrigger value="children">Children Status</TabsTrigger>
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
-
                                                         <TabsContent value="payments" className="space-y-4">
                                                             {paymentHistory.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
@@ -804,20 +841,20 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                             ) : (
                                                                 <div className="space-y-4 border rounded-lg p-4">
                                                                     {paymentHistory
-                                                                        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                                                                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                                                                         .map((payment) => {
                                                                             const isDeposit = !payment.madeByParentId;
                                                                             const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
                                                                             const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
                                                                             const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
 
-                                                                           return (
+                                                                            return (
                                                                                 <div
                                                                                     key={payment.id}
                                                                                     className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
                                                                                 >
                                                                                     <div className="flex flex-col pr-4">
-                                                                                       <p className="text-sm text-muted-foreground">
+                                                                                        <p className="text-sm text-muted-foreground">
                                                                                             {new Date(payment.createdAt).toLocaleDateString()}
                                                                                         </p>
                                                                                         <p className="mt-1">
@@ -851,7 +888,6 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                 </div>
                                                             )}
                                                         </TabsContent>
-
                                                         <TabsContent value="children" className="space-y-3">
                                                             {childrenInClass.map((child) => {
                                                                 const childPayments = payments.filter(
@@ -896,7 +932,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                         <TabsContent value="attachments" className="space-y-4">
                                                             {attachments.length === 0 ? (
                                                                 <p className="text-center text-muted-foreground py-8">
-                                                                    No attachments added yet.
+                                                                    No attachments found
                                                                 </p>
                                                             ) : (
                                                                 <div className="border rounded-lg overflow-hidden">
@@ -909,7 +945,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                             </TableRow>
                                                                         </TableHeader>
                                                                         <TableBody>
-                                                                            {attachments.map((payment) => (
+                                                                            {attachments.map((payment: any) => (
                                                                                 <TableRow key={payment.id}>
                                                                                     <TableCell>
                                                                                         {"Attachment Name"}
@@ -918,7 +954,8 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                                         {"Attachment Size"}
                                                                                     </TableCell>
                                                                                     <TableCell>
-                                                                                        <LucideDownload></LucideDownload>
+                                                                                        {/* Placeholder for download icon */}
+                                                                                        Download
                                                                                     </TableCell>
                                                                                 </TableRow>
                                                                             ))}
@@ -1059,57 +1096,63 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                     <Tabs defaultValue="payments">
                                                         <TabsList className="grid w-full grid-cols-3 gap-1">
                                                             <TabsTrigger value="payments">Payment History</TabsTrigger>
-                                                            <TabsTrigger value="children">
-                                                                Children Status
-                                                            </TabsTrigger>
+                                                            <TabsTrigger value="children">Children Status</TabsTrigger>
                                                             <TabsTrigger value="attachments">Attachments</TabsTrigger>
                                                         </TabsList>
                                                         <TabsContent value="payments" className="space-y-4">
-                                                            {paymentHistory
-                                                                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                                                                .map((payment) => {
-                                                                    const isDeposit = !payment.madeByParentId;
-                                                                    const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
-                                                                    const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
-                                                                    const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
+                                                            {paymentHistory.length === 0 ? (
+                                                                <p className="text-center text-muted-foreground py-8">
+                                                                    No payments yet
+                                                                </p>
+                                                            ) : (
+                                                                <div className="space-y-4 border rounded-lg p-4">
+                                                                    {paymentHistory
+                                                                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                                                                        .map((payment) => {
+                                                                            const isDeposit = !payment.madeByParentId;
+                                                                            const amountText = `${isDeposit ? '+' : '-'} $${payment.amount.toFixed(2)}`;
+                                                                            const amountColor = isDeposit ? 'text-green-600' : 'text-red-600';
+                                                                            const parentName = !isDeposit ? getParentName(payment.madeByParentId) : getParentName(payment.paidByParentId);
 
-                                                                    return (
-                                                                        <div
-                                                                            key={payment.id}
-                                                                            className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
-                                                                        >
-                                                                            <div className="flex flex-col pr-4">
-                                                                                <p className="text-sm text-muted-foreground">
-                                                                                    {new Date(payment.createdAt).toLocaleDateString()}
-                                                                                </p>
-                                                                                <p className="mt-1">
-                                                                                    <span className="font-semibold">{parentName}</span>
-                                                                                    {isDeposit
-                                                                                        ? ` deposited funds `
-                                                                                        : ` withdrew funds `
-                                                                                    }
-                                                                                    {payment.childId ? (
-                                                                                        <>
-                                                                                            for <span className="font-semibold">{getChildName(payment.childId)}</span>
-                                                                                        </>
-                                                                                    ) : (
-                                                                                        `from the general fund`
-                                                                                    )}
-                                                                                </p>
+                                                                            return (
+                                                                                <div
+                                                                                    key={payment.id}
+                                                                                    className="flex justify-between items-start border-b pb-3 last:border-b-0 last:pb-0"
+                                                                                >
+                                                                                    <div className="flex flex-col pr-4">
+                                                                                        <p className="text-sm text-muted-foreground">
+                                                                                            {new Date(payment.createdAt).toLocaleDateString()}
+                                                                                        </p>
+                                                                                        <p className="mt-1">
+                                                                                            <span className="font-semibold">{parentName}</span>
+                                                                                            {isDeposit
+                                                                                                ? ` deposited funds `
+                                                                                                : ` withdrew funds `
+                                                                                            }
+                                                                                            {payment.childId ? (
+                                                                                                <>
+                                                                                                    for <span className="font-semibold">{getChildName(payment.childId)}</span>
+                                                                                                </>
+                                                                                            ) : (
+                                                                                                `from the general fund`
+                                                                                            )}
+                                                                                        </p>
 
-                                                                                {payment.description && (
-                                                                                    <p className="text-xs text-gray-500 mt-1 italic">
-                                                                                        "{payment.description}"
-                                                                                    </p>
-                                                                                )}
-                                                                            </div>
+                                                                                        {payment.description && (
+                                                                                            <p className="text-xs text-gray-500 mt-1 italic">
+                                                                                                "{payment.description}"
+                                                                                            </p>
+                                                                                        )}
+                                                                                    </div>
 
-                                                                            <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
-                                                                                {amountText}
-                                                                            </div>
-                                                                        </div>
-                                                                    );
-                                                                })}
+                                                                                    <div className={`text-lg font-bold ${amountColor} flex-shrink-0`}>
+                                                                                        {amountText}
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                </div>
+                                                            )}
                                                         </TabsContent>
                                                         <TabsContent value="children" className="space-y-3">
                                                             {childrenInClass.map((child) => {
@@ -1168,7 +1211,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                             </TableRow>
                                                                         </TableHeader>
                                                                         <TableBody>
-                                                                            {attachments.map((payment) => (
+                                                                            {attachments.map((payment: any) => (
                                                                                 <TableRow key={payment.id}>
                                                                                     <TableCell>
                                                                                         {"Attachment Name"}
@@ -1177,7 +1220,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                                                                                         {"Attachment Size"}
                                                                                     </TableCell>
                                                                                     <TableCell>
-                                                                                        <LucideDownload></LucideDownload>
+                                                                                        Download
                                                                                     </TableCell>
                                                                                 </TableRow>
                                                                             ))}
@@ -1442,6 +1485,7 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                 </DialogContent>
             </Dialog>
 
+            {/* Close Collection Dialog */}
             <ReusableAlertDialog
                 open={!!collectionToClose}
                 onOpenChange={() => setCollectionToClose(null)}
@@ -1459,6 +1503,102 @@ export function CollectionsPanel({ currentParent,onParentUpdate  }: CollectionsP
                 onAction={handleCloseCollection}
                 actionVariant="destructive"
                 cancelText="Cancel"
+            />
+
+           {/* --- Dialog for DELETING collection --- */}
+            <ReusableAlertDialog
+                open={!!collectionToDelete}
+                onOpenChange={() => setCollectionToDelete(null)}
+                title="Delete Collection"
+                actionVariant="destructive"
+                
+                // LOGIKA PRZYCISKU:
+                // 1. Sprawdzamy statystyki
+                // 2. Jeśli brakuje środków (available < totalPaid) -> zwracamy null/undefined (przycisk znika)
+                // 3. W przeciwnym razie ustawiamy odpowiedni tekst
+                actionText={
+                    collectionToDelete && (() => {
+                        const stats = getCollectionStats(collectionToDelete);
+                        // Jeśli brakuje pieniędzy na zwroty -> ukrywamy przycisk (null)
+                        if (stats.available < stats.totalPaid) return null; 
+                        
+                        // Jeśli są środki na zwrot -> tekst o zwrocie
+                        if (stats.available > 0) return "Refund & Delete";
+                        
+                        // Standardowe usuwanie
+                        return "Delete";
+                    })()
+                }
+                
+                // LOGIKA AKCJI:
+                // Jeśli brakuje środków -> undefined (funkcja się nie wykona/przycisk się nie wyrenderuje)
+                onAction={
+                    collectionToDelete && getCollectionStats(collectionToDelete).available < getCollectionStats(collectionToDelete).totalPaid
+                        ? undefined 
+                        : handleDeleteCollection
+                }
+                
+                cancelText="Cancel"
+                description={
+                    <div className="space-y-2">
+                        <p>
+                            Are you sure you want to delete the collection:
+                            <span className="font-bold text-foreground ml-1">
+                                {collectionToDelete?.name}
+                            </span>?
+                        </p>
+                        {collectionToDelete && (() => {
+                            const stats = getCollectionStats(collectionToDelete);
+                            
+                            // WARUNEK: Za mało pieniędzy (Deficyt)
+                            if (stats.available < stats.totalPaid) {
+                                const missingAmount = stats.totalPaid - stats.available;
+                                return (
+                                    <div className="bg-red-50 text-red-900 p-3 rounded-md text-sm border border-red-200 mt-2">
+                                        <p className="font-bold flex items-center gap-2 mb-1">
+                                            <AlertTriangle className="w-4 h-4 text-red-600" /> 
+                                            Insufficient Funds!
+                                        </p>
+                                        <p>
+                                            Parents contributed <b>${stats.totalPaid.toFixed(2)}</b>, but only <b>${stats.available.toFixed(2)}</b> remains.
+                                        </p>
+                                        <p className="mt-2 text-red-800">
+                                            You are missing <b>${missingAmount.toFixed(2)}</b>. 
+                                            You cannot delete this collection because you cannot fully refund the parents. 
+                                            Please deposit the missing funds first.
+                                        </p>
+                                    </div>
+                                );
+                            } 
+                            
+                            // WARUNEK: Jest nadwyżka (Zwrot)
+                            else if (stats.available > 0) {
+                                return (
+                                    <div className="bg-blue-50 text-blue-800 p-3 rounded-md text-sm border border-blue-200 mt-2">
+                                        <p className="font-semibold flex items-center gap-2">
+                                            <Wallet className="w-4 h-4" /> Refund Info:
+                                        </p>
+                                        <p>
+                                            There is <b>${stats.available.toFixed(2)}</b> remaining in this collection.
+                                        </p>
+                                        <p className="mt-1">
+                                            Deleting this collection will automatically <b>refund this money</b> to the parents' balances based on their contributions.
+                                        </p>
+                                    </div>
+                                );
+                            } 
+                            
+                            // WARUNEK: Saldo zero
+                            else {
+                                return (
+                                    <div className="text-red-600 text-sm mt-2">
+                                        <p>This action cannot be undone. All history regarding this collection will be lost.</p>
+                                    </div>
+                                );
+                            }
+                        })()}
+                    </div>
+                }
             />
         </div>
     );

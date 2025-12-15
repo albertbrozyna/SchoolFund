@@ -13,4 +13,5 @@ public interface CollectionService {
     Collection update(String id, Collection patch);
     void close(String id);
     void updateImage(String id, String base64Image);
+    void deleteCollection(String id);
 }
