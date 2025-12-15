@@ -342,7 +342,7 @@ export async function getAllParents(): Promise<Parent[]> {
 }
 
 
-export const deleteCollection = async (id: string): Promise<void> => {
+export const deleteCollectionM = async (id: string): Promise<void> => {
     await apiFetch(`/api/collections/${id}`, {
         method: 'DELETE',
     });

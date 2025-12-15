@@ -22,6 +22,7 @@ import {
     getChildrenByParent,
     getStudentsForClass,
     getPaymentsForCollection, deleteChild, sendMessage,
+    deleteCollectionM
 } from '../api';
 import {toast} from 'sonner';
 // Dodano ikonę Search do importów
@@ -142,7 +143,7 @@ export function AdminPanel({currentParent}: AdminPanelProps) {
     const handleDeleteCollection = async () => {
         if (!deleteCollection) return;
         try {
-            await adminDeleteCollection(deleteCollection.id);
+            await deleteCollectionM(deleteCollection.id);
             await loadData();
             toast.success('Collection deleted successfully!');
         } catch (err: any) {
