@@ -379,6 +379,11 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
             return;
         }
 
+        if (currentParent.balance < amount) {
+            toast.error(`Insufficient funds. Your current balance is $${currentParent.balance.toFixed(2)}`);
+            return;
+        }
+
         let childId: string | undefined;
 
         if (depositType === 'child') {
