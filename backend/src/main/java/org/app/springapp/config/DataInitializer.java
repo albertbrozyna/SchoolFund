@@ -157,7 +157,7 @@ public class DataInitializer implements CommandLineRunner {
             "pay1",
             "col1",
             "ch1",
-            "Opłata za Kacpra",
+            null,
             "p1",
             50,
             LocalDateTime.now()

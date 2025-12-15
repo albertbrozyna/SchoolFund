@@ -61,13 +61,6 @@ export function WithdrawPanel({ currentParent, onBalanceUpdate }: WithdrawPanelP
         return raw.replace(/(.{4})/g, "$1 ").trim();
     };
 
-    const copyIban = () => {
-        navigator.clipboard.writeText(formatIbanForDisplay(iban));
-        setCopiedCode(iban);
-        toast.success("IBAN copied!");
-        setTimeout(() => setCopiedCode(null), 2000);
-    };
-
     const handleWithdraw = async () => {
         const numericAmount = parseFloat(amount);
 
@@ -78,6 +71,11 @@ export function WithdrawPanel({ currentParent, onBalanceUpdate }: WithdrawPanelP
 
         if (!numericAmount || numericAmount <= 0) {
             toast.error("Amount must be greater than 0.");
+            return;
+        }
+
+        if(numericAmount > currentParent.balance){
+            toast.error("Insufficient balance to withdraw.")
             return;
         }
 
@@ -123,20 +121,6 @@ export function WithdrawPanel({ currentParent, onBalanceUpdate }: WithdrawPanelP
                                 className="flex-1 bg-transparent text-black text-lg font-mono focus:outline-none"
                                 inputMode="text"
                             />
-                            {iban.length > 0 && (
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className="ml-2"
-                                    onClick={copyIban}
-                                >
-                                    {copiedCode ? (
-                                        <Check className="w-4 h-4" />
-                                    ) : (
-                                        <Copy className="w-4 h-4" />
-                                    )}
-                                </Button>
-                            )}
                         </div>
                     </CardTitle>
 

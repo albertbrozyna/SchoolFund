@@ -138,6 +138,15 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
             return;
         }
 
+        const dob = new Date(dateOfBirth);
+        const today = new Date();
+        dob.setHours(0, 0, 0, 0);
+
+        if (dob >= today) {
+            toast.error('Date of birth must be a past date.');
+            return;
+        }
+
         try {
             await createChild({
                 parentId: currentParent.id,
@@ -167,6 +176,15 @@ export function ChildrenPanel({currentParent}: ChildrenPanelProps) {
 
         if (!childFirstName.trim() || !childLastName.trim()) {
             toast.error('Please fill in first and last name');
+            return;
+        }
+
+        const dob = new Date(dateOfBirth);
+        const today = new Date();
+        dob.setHours(0, 0, 0, 0);
+
+        if (dob >= today) {
+            toast.error('Date of birth must be a past date.');
             return;
         }
 

@@ -86,6 +86,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
     const [withdrawalAmount, setWithdrawalAmount] = useState('');
     const [withdrawalChildId, setWithdrawalChildId] = useState('');
     const [withdrawalDescription, setWithdrawalDescription] = useState('');
+    const [collectionEndsAt, setCollectionEndsAt] = useState('');
 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
@@ -115,6 +116,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
             setSelectedClassId('');
             setAmountPerChild('');
             setCollectionImage(null);
+            setCollectionEndsAt('');
         }
     }, [isCreateDialogOpen, collectionToEdit]);
 
@@ -181,27 +183,6 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
         }
     };
 
-    const handleDeleteCollection = async () => {
-        if (!collectionToDelete) return;
-
-        try {
-            await deleteCollection(collectionToDelete.id);
-            // Po pomyślnym usunięciu (backend zwrócił pieniądze i usunął rekord)
-            // musimy odświeżyć stan rodzica, bo mógł dostać zwrot kasy na saldo
-            const updatedParent = await apiFetch<Parent>("/auth/me");
-            onParentUpdate(updatedParent);
-            
-            await loadData();
-            toast.success(`Collection "${collectionToDelete.name}" has been deleted and funds refunded.`);
-        } catch (err: any) {
-            console.error(err);
-            // Wyświetlamy błąd z backendu (np. "Cannot close collection, not enough money...")
-            toast.error(err?.message || 'Failed to delete collection');
-        } finally {
-            setCollectionToDelete(null);
-        }
-    };
-
     const handleEditClick = (collection: Collection) => {
         setCollectionToEdit(collection);
         setCollectionName(collection.name);
@@ -209,6 +190,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
         setSelectedClassId(collection.classId);
         setAmountPerChild(collection.amountPerChild.toString());
         setCollectionImage(collection.image ?? null);
+        setCollectionEndsAt(collection.endsAt ? collection.endsAt.substring(0, 10) : '');
         setIsCreateDialogOpen(true);
     };
 
@@ -264,6 +246,17 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
             return;
         }
 
+        const endsAtDate = new Date(collectionEndsAt);
+
+        const tomorrowStartOfDay = new Date();
+        tomorrowStartOfDay.setDate(tomorrowStartOfDay.getDate() + 1);
+        tomorrowStartOfDay.setHours(0, 0, 0, 0);
+
+        if (endsAtDate.getTime() < tomorrowStartOfDay.getTime()) {
+            toast.error('The collection end date must be set for tomorrow or later.');
+            return;
+        }
+
         try {
             if (collectionToEdit) {
                 await updateCollection(collectionToEdit.id, {
@@ -271,6 +264,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                     description: collectionDescription,
                     classId: selectedClassId,
                     amountPerChild: amount,
+                    dueDate: collectionEndsAt,
                 });
 
                 if (collectionImage && collectionImage !== collectionToEdit.image) {
@@ -284,6 +278,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                     name: collectionName,
                     description: collectionDescription,
                     amountPerChild: amount,
+                    dueDate: collectionEndsAt,
                 });
 
                 if (collectionImage) {
@@ -642,7 +637,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                         required
                                     >
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Choose a class" />
+                                            <SelectValue placeholder="Choose a class"/>
                                         </SelectTrigger>
                                         <SelectContent>
                                             {myClasses.map((classData) => (
@@ -665,6 +660,19 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                         onChange={(e) => setAmountPerChild(e.target.value)}
                                         required
                                     />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="endsAt">End Date (Optional)</Label>
+                                    <Input
+                                        id="endsAt"
+                                        type="date"
+                                        value={collectionEndsAt}
+                                        onChange={(e) => setCollectionEndsAt(e.target.value)}
+                                        required
+                                    />
+                                    <p className="text-sm text-muted-foreground">
+                                        Date when collection will be closed.
+                                    </p>
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Collection Image</Label>
@@ -711,7 +719,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
             {collections.length === 0 ? (
                 <Card>
                     <CardContent className="flex flex-col items-center justify-center py-12">
-                        <Wallet className="w-12 h-12 text-muted-foreground mb-4" />
+                        <Wallet className="w-12 h-12 text-muted-foreground mb-4"/>
                         <p className="text-muted-foreground text-center">
                             {myClasses.length === 0
                                 ? 'Create a class first to start collections'
@@ -748,6 +756,16 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                         const paymentHistory = getPaymentHistory(collection.id);
                                         const attachments = attachmentsByCollection[collection.id] ?? [];
 
+                                        const createDate = new Date(collection.createdAt);
+                                        const year = createDate.getFullYear();
+                                        const month = String(createDate.getMonth() + 1).padStart(2, '0')
+                                        const day = String(createDate.getDate()).padStart(2, '0');
+
+                                        const endDate = new Date(collection.dueDate);
+                                        const endYear = endDate.getFullYear();
+                                        const endMonth = String(endDate.getMonth() + 1).padStart(2, '0')
+                                        const endDay = String(endDate.getDate()).padStart(2, '0');
+
                                         return (
                                             <Card key={collection.id}>
                                                 <CardHeader className="flex flex-col pt-4 justify-between">
@@ -756,6 +774,8 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                             <div className="flex gap-4 flex-wrap">
                                                                 <span>Status: Active</span>
                                                                 <span>IBAN: {collection.iban}</span>
+                                                                <span>Start date: {year}-{month}-{day}</span>
+                                                                <span>End date: {endYear}-{endMonth}-{endDay}</span>
                                                             </div>
 
                                                             {isTreasurer(collection.classId) && !isCollectionBlocked(collection) && collection.active && (
