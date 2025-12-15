@@ -334,3 +334,10 @@ export async function markMessageAsRead(id: string) {
 export async function getAllParents(): Promise<Parent[]> {
     return apiFetch<Parent[]>('/api/admin/parents');
 }
+
+
+export const deleteCollection = async (id: string): Promise<void> => {
+    await apiFetch(`/api/collections/${id}`, {
+        method: 'DELETE',
+    });
+};

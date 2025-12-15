@@ -39,4 +39,9 @@ public class CollectionController {
     public void uploadImage(@PathVariable String id, @RequestBody String base64) {
         collectionService.updateImage(id, base64);
     }
+
+    @DeleteMapping("/{id}")
+    public void deleteCollection(@PathVariable String id) {
+        collectionService.deleteCollection(id);
+    }
 }
