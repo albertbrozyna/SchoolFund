@@ -25,7 +25,7 @@ import {
     getWithdrawalsForCollection,
     createPayment,
     createWithdrawal,
-    getAllParents, deleteCollectionAttachment, deleteCollection,
+    getAllParents, deleteCollectionAttachment,
 } from '../api';
 import { toast } from 'sonner';
 import {
