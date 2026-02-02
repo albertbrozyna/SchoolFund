@@ -25,7 +25,8 @@ import {
     getWithdrawalsForCollection,
     createPayment,
     createWithdrawal,
-    getAllParents, deleteCollectionAttachment,
+    getAllParents, 
+    deleteCollectionAttachment,
 } from '../api';
 import { toast } from 'sonner';
 import {
@@ -39,11 +40,10 @@ import {
     Pencil,
     Lock,
     Trash2,
-    AlertTriangle
 } from 'lucide-react';
 import { generateCollectionPDF } from '../lib/pdf-generator';
 import { ReusableAlertDialog } from './ui/reusable-alert-dialog';
-import {resolveAvatarUrl} from "../api/image";
+import { resolveAvatarUrl } from "../api/image";
 import type { CollectionAttachment } from "../api/types";
 import { getCollectionAttachments, uploadCollectionAttachment } from "../api";
 
@@ -749,7 +749,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                             <div className="space-y-6">
                                 {collections
                                     .filter((c) => c.active)
-                                    .sort((b, a) => new Date(a.createdAt) - new Date(b.createdAt))
+                                    .sort((b, a) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
                                     .map((collection) => {
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
@@ -921,7 +921,16 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                             !isCollectionBlocked(collection) && (
                                                                 <Button
                                                                     variant="destructive"
-                                                                    onClick={() => setCollectionToClose(collection)}
+                                                                    onClick={() => {
+                                                                        // NOWE: Sprawdzenie czy są środki na koncie
+                                                                        if (stats.available > 0) {
+                                                                            toast.error(
+                                                                                `Cannot close collection. There are still $${stats.available.toFixed(2)} available. Please withdraw funds first.`
+                                                                            );
+                                                                            return;
+                                                                        }
+                                                                        setCollectionToClose(collection);
+                                                                    }}
                                                                 >
                                                                     Close Collection
                                                                 </Button>
@@ -958,7 +967,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                                                                                            {payment.createdAt
                                                                                                ? new Date(payment.createdAt).toLocaleDateString()
                                                                                                : "-"}
-                                                                                        </p>
+                                                                                       </p>
                                                                                         <p className="mt-1">
                                                                                             <span className="font-semibold">{parentName}</span>
                                                                                             {isDeposit
@@ -1105,7 +1114,7 @@ export function CollectionsPanel({ currentParent, onParentUpdate }: CollectionsP
                             <div className="space-y-6">
                                 {collections
                                     .filter((c) => !c.active)
-                                    .sort((b, a) => new Date(a.createdAt) - new Date(b.createdAt))
+                                    .sort((b, a) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
                                     .map((collection) => {
                                         const stats = getCollectionStats(collection);
                                         const childrenInClass = getChildrenForCollection(collection);
