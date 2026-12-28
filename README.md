@@ -43,7 +43,7 @@ You need JDK 21 or newer and Node.js 20 or newer. Start the backend first: the f
 
 ```bash
 cd backend
-sh mvnw spring-boot:run
+sh ./mvnw spring-boot:run
 ```
 
 On Windows use `mvnw.cmd spring-boot:run`.
